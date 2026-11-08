@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>StayOps — White-Label PG Management Demo</title>
+  <title>PG Operations & White-Label Management Demo</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap');
     body {
       font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', sans-serif;
       -webkit-tap-highlight-color: transparent;
@@ -17,43 +17,49 @@
     .custom-scroll::-webkit-scrollbar {
       display: none;
     }
+    .custom-scroll {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
   </style>
 </head>
-<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col items-center justify-center p-0 sm:p-4">
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col items-center justify-start sm:justify-center p-0 sm:p-4">
 
   <!-- Desktop Presentation Bar -->
-  <div class="hidden sm:flex items-center justify-between w-full max-w-md mb-3 px-2 text-xs text-slate-400">
+  <div class="hidden sm:flex items-center justify-between w-full max-w-md mb-2 px-2 text-xs text-slate-400">
     <div class="flex items-center gap-1.5">
       <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-      <span class="font-semibold text-slate-200">StayOps Interactive Demo</span>
+      <span class="font-semibold text-slate-200" data-i18n="platform_title">White-Label PG Platform • Interactive Demo</span>
     </div>
-    <span class="bg-slate-800 text-indigo-400 px-2.5 py-0.5 rounded-full border border-slate-700 font-mono">Mobile Preview</span>
+    <span class="bg-slate-900 text-indigo-400 px-2.5 py-0.5 rounded-full border border-slate-800 font-mono text-[11px]" data-i18n="prototype_badge">Demo Prototype</span>
   </div>
 
   <!-- Role Switcher Pill Bar (Sticky above phone) -->
-  <div class="w-full max-w-md bg-slate-800/90 backdrop-blur-md border border-slate-700/80 p-1.5 rounded-2xl flex items-center justify-between shadow-xl mb-3">
+  <div class="w-full max-w-md bg-slate-900/90 backdrop-blur-md border border-slate-800 p-1.5 rounded-2xl flex items-center justify-between shadow-2xl mb-2 z-20">
     <button onclick="switchRole('owner')" id="btn-owner" class="flex-1 py-1.5 px-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-indigo-600 text-white shadow-md">
       <i data-lucide="crown" class="w-3.5 h-3.5"></i>
-      <span>Owner</span>
+      <span data-i18n="role_owner">Owner</span>
+      <span id="owner-notification-badge" class="hidden w-2 h-2 rounded-full bg-rose-400 animate-ping"></span>
     </button>
     <button onclick="switchRole('caretaker')" id="btn-caretaker" class="flex-1 py-1.5 px-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all text-slate-300 hover:text-white">
       <i data-lucide="wrench" class="w-3.5 h-3.5"></i>
-      <span>Caretaker</span>
+      <span data-i18n="role_caretaker">Caretaker</span>
     </button>
     <button onclick="switchRole('tenant')" id="btn-tenant" class="flex-1 py-1.5 px-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all text-slate-300 hover:text-white">
       <i data-lucide="user" class="w-3.5 h-3.5"></i>
-      <span>Tenant</span>
+      <span data-i18n="role_tenant">Tenant</span>
     </button>
   </div>
 
   <!-- Main Mobile Frame Container -->
-  <div class="w-full max-w-md bg-slate-950 sm:border sm:border-slate-800 sm:rounded-[36px] shadow-2xl overflow-hidden flex flex-col h-screen sm:h-[780px] relative">
+  <div class="w-full max-w-md bg-slate-950 sm:border sm:border-slate-800 sm:rounded-[36px] shadow-2xl overflow-hidden flex flex-col h-screen sm:h-[800px] relative">
     
     <!-- Mobile Status Bar Mockup -->
     <div class="bg-slate-950 px-6 pt-3 pb-2 flex justify-between items-center text-xs text-slate-400 select-none border-b border-slate-900">
-      <span class="font-semibold text-slate-200" id="current-time">09:41</span>
-      <div class="flex items-center gap-1.5">
-        <i data-lucide="wifi" class="w-3.5 h-3.5"></i>
+      <span class="font-semibold text-slate-200 font-mono" id="current-time">09:41</span>
+      <div class="flex items-center gap-2">
+        <span class="text-[10px] text-slate-500 font-mono">5G</span>
+        <i data-lucide="wifi" class="w-3.5 h-3.5 text-slate-300"></i>
         <i data-lucide="battery" class="w-4 h-4 text-emerald-400"></i>
       </div>
     </div>
@@ -61,8 +67,8 @@
     <!-- Top App Bar / Brand Header -->
     <div class="bg-slate-900/90 backdrop-blur-md px-4 py-3 border-b border-slate-800 flex items-center justify-between">
       <div class="flex items-center gap-2.5">
-        <div class="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center font-bold text-white shadow-md text-sm">
-          S
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-violet-500 flex items-center justify-center font-bold text-white shadow-md text-sm">
+          PG
         </div>
         <div>
           <div class="flex items-center gap-1.5">
@@ -71,123 +77,177 @@
           </div>
           <p class="text-[11px] text-slate-400 flex items-center gap-1" id="role-subtitle">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-            Multi-Property Owner Mode
+            <span data-i18n="subtitle_owner">Multi-Property Owner Mode</span>
           </p>
         </div>
       </div>
-      <button onclick="toggleLang()" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 px-2 py-1 rounded-lg flex items-center gap-1 font-medium transition-colors">
+      <button onclick="toggleLang()" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-2.5 py-1 rounded-xl flex items-center gap-1 font-medium transition-colors">
+        <i data-lucide="languages" class="w-3.5 h-3.5 text-indigo-400"></i>
         <span id="lang-label">हिन्दी</span>
       </button>
     </div>
 
     <!-- Scrollable Body Content -->
-    <div class="flex-1 overflow-y-auto custom-scroll p-4 space-y-4">
+    <div class="flex-1 overflow-y-auto custom-scroll p-3.5 space-y-3.5">
 
       <!-- ============================================== -->
       <!-- VIEW 1: OWNER CONTROL TOWER                   -->
       <!-- ============================================== -->
-      <div id="view-owner" class="space-y-4">
+      <div id="view-owner" class="space-y-3.5">
         
         <!-- Multi-Property Selector -->
-        <div class="bg-slate-900 p-2 rounded-2xl border border-slate-800 flex items-center gap-1 overflow-x-auto custom-scroll">
-          <button onclick="selectProperty('all')" id="prop-all" class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap bg-indigo-600 text-white shadow-sm">
+        <div class="bg-slate-900 p-1.5 rounded-2xl border border-slate-800 flex items-center gap-1 overflow-x-auto custom-scroll">
+          <button onclick="selectProperty('all')" id="prop-all" class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap bg-indigo-600 text-white shadow-sm transition-all">
             All 3 PGs (120 Beds)
           </button>
-          <button onclick="selectProperty('p1')" id="prop-p1" class="px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap text-slate-400 hover:text-slate-200">
+          <button onclick="selectProperty('p1')" id="prop-p1" class="px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap text-slate-400 hover:text-slate-200 transition-all">
             Sector 14 (40B)
           </button>
-          <button onclick="selectProperty('p2')" id="prop-p2" class="px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap text-slate-400 hover:text-slate-200">
-            DLF Phase 3 (50B)
+          <button onclick="selectProperty('p2')" id="prop-p2" class="px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap text-slate-400 hover:text-slate-200 transition-all">
+            DLF Phase 3 (45B)
           </button>
-          <button onclick="selectProperty('p3')" id="prop-p3" class="px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap text-slate-400 hover:text-slate-200">
-            Noida Sec 62 (30B)
+          <button onclick="selectProperty('p3')" id="prop-p3" class="px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap text-slate-400 hover:text-slate-200 transition-all">
+            Noida Sec 62 (35B)
           </button>
         </div>
 
-        <!-- 5th of Month Financial Alert Banner -->
-        <div class="bg-gradient-to-r from-amber-500/10 via-orange-500/10 to-transparent border border-amber-500/30 rounded-2xl p-3.5 flex items-start gap-3">
+        <!-- 5th of Month Reconciled Status Banner -->
+        <div class="bg-gradient-to-r from-amber-500/10 via-indigo-500/10 to-transparent border border-amber-500/30 rounded-2xl p-3 flex items-start gap-2.5">
           <div class="p-2 rounded-xl bg-amber-500/20 text-amber-400 shrink-0">
-            <i data-lucide="calendar-alert" class="w-5 h-5"></i>
+            <i data-lucide="calendar-check" class="w-4 h-4"></i>
           </div>
           <div class="flex-1">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-amber-300">5th of Month Billing Cycle</span>
-              <span class="text-[10px] bg-amber-500/20 text-amber-300 px-1.5 py-0.5 rounded font-mono">Today</span>
+              <span class="text-xs font-bold text-amber-300" data-i18n="cycle_title">5th of Month Billing Cycle</span>
+              <span class="text-[10px] bg-amber-500/20 text-amber-300 px-1.5 py-0.5 rounded font-mono" data-i18n="today_badge">Today</span>
             </div>
-            <p class="text-xs text-slate-300 mt-1 leading-relaxed">
-              72 tenants paid on your UPI QR. 14 rents pending verification. 0% Gateway Fees deducted.
+            <p class="text-xs text-slate-300 mt-1 leading-relaxed" id="banner-reconciliation-text">
+              Loading cycle figures...
             </p>
           </div>
         </div>
 
-        <!-- High-Level Financial KPI Grid -->
-        <div class="grid grid-cols-2 gap-3">
-          <div class="bg-slate-900 border border-slate-800 p-3.5 rounded-2xl">
-            <span class="text-[11px] text-slate-400 block font-medium">Rent Collected (May)</span>
-            <span class="text-lg font-bold text-emerald-400 font-mono mt-0.5 block">₹5,94,000</span>
-            <span class="text-[10px] text-slate-500 mt-1 flex items-center gap-1">
-              <i data-lucide="check-circle-2" class="w-3 h-3 text-emerald-400"></i>
-              88/120 Beds Cleared
+        <!-- High-Level Financial & Bed Occupancy Grid -->
+        <div class="grid grid-cols-3 gap-2">
+          <!-- Total & Occupied Beds -->
+          <div class="bg-slate-900 border border-slate-800 p-2.5 rounded-2xl">
+            <span class="text-[10px] text-slate-400 block font-medium" data-i18n="kpi_occupancy">Occupancy</span>
+            <span class="text-base font-bold text-white font-mono mt-0.5 block" id="kpi-occupancy-beds">108 / 120</span>
+            <span class="text-[10px] text-emerald-400 flex items-center gap-1 mt-0.5" id="kpi-vacant-beds">
+              <i data-lucide="check" class="w-3 h-3"></i> 12 Vacant
             </span>
           </div>
-          <div class="bg-slate-900 border border-slate-800 p-3.5 rounded-2xl">
-            <span class="text-[11px] text-slate-400 block font-medium">Rent Overdue / Pending</span>
-            <span class="text-lg font-bold text-rose-400 font-mono mt-0.5 block">₹84,500</span>
-            <span class="text-[10px] text-slate-500 mt-1 flex items-center gap-1">
-              <i data-lucide="clock" class="w-3 h-3 text-rose-400"></i>
-              14 Tenants pending
-            </span>
+
+          <!-- Rent Collected -->
+          <div class="bg-slate-900 border border-slate-800 p-2.5 rounded-2xl">
+            <span class="text-[10px] text-slate-400 block font-medium" data-i18n="kpi_collected">Rent Received</span>
+            <span class="text-base font-bold text-emerald-400 font-mono mt-0.5 block" id="kpi-rent-collected">₹9,49,000</span>
+            <span class="text-[10px] text-slate-500 mt-0.5 block" id="kpi-cleared-beds">94 Beds Paid</span>
+          </div>
+
+          <!-- Rent Overdue / Pending -->
+          <div class="bg-slate-900 border border-slate-800 p-2.5 rounded-2xl">
+            <span class="text-[10px] text-slate-400 block font-medium" data-i18n="kpi_pending">Overdue</span>
+            <span class="text-base font-bold text-rose-400 font-mono mt-0.5 block" id="kpi-rent-pending">₹1,41,000</span>
+            <span class="text-[10px] text-rose-400/80 mt-0.5 block" id="kpi-pending-beds">14 Pending</span>
           </div>
         </div>
 
-        <!-- Caretaker Cash & Leakage Guard -->
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <!-- ACTION CARD: Genuine Payment Verification Acknowledge -->
+        <div id="owner-pending-payments-card" class="bg-slate-900 border border-indigo-500/40 rounded-2xl p-3.5 space-y-2.5">
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-2">
-              <div class="w-7 h-7 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center">
-                <i data-lucide="wallet" class="w-4 h-4"></i>
-              </div>
-              <h2 class="text-xs font-bold text-white uppercase tracking-wider">Caretaker Cash Custody</h2>
+              <span class="w-2 h-2 rounded-full bg-indigo-400 animate-pulse"></span>
+              <h2 class="text-xs font-bold text-white uppercase tracking-wider" data-i18n="title_pending_upi">Pending UPI Verifications</h2>
             </div>
-            <span class="text-[10px] text-slate-400">Daily Balance</span>
+            <span class="text-[10px] bg-indigo-500/20 text-indigo-300 px-2 py-0.5 rounded font-mono" id="pending-upi-count">1 Verification Waiting</span>
           </div>
 
-          <div class="bg-slate-950 rounded-xl p-3 border border-slate-800/80 space-y-2 text-xs">
-            <div class="flex justify-between items-center text-slate-300">
-              <span class="text-slate-400">Ram Singh (Sec 14 Caretaker):</span>
-              <span class="font-mono font-semibold text-white">₹14,000 Cash in hand</span>
-            </div>
-            <div class="flex justify-between items-center text-[11px] text-slate-400 pt-1 border-t border-slate-800/60">
-              <span>Kitchen Sabzi & Milk expense:</span>
-              <span class="text-amber-400 font-mono">- ₹1,850 (Photo verified)</span>
-            </div>
-            <div class="flex justify-between items-center font-bold text-xs pt-1 border-t border-slate-800">
-              <span class="text-slate-200">Net Cash Handover Owed:</span>
-              <span class="text-emerald-400 font-mono">₹12,150</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- 24-Hour Urgent Escalation Box -->
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-2">
-              <span class="w-2 h-2 rounded-full bg-rose-500"></span>
-              <h2 class="text-xs font-bold text-white uppercase tracking-wider">Unresolved Complaints (>24 Hrs)</h2>
-            </div>
-            <span class="text-xs font-mono text-rose-400 font-semibold">2 Tickets</span>
-          </div>
-
-          <div class="space-y-2">
-            <div class="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex items-center justify-between">
+          <div id="pending-payment-item" class="bg-slate-950 p-3 rounded-xl border border-slate-800 space-y-2">
+            <div class="flex justify-between items-start">
               <div>
-                <p class="text-xs font-semibold text-white">Room 302: Geyser element fused</p>
-                <p class="text-[10px] text-slate-400">DLF Phase 3 • Caretaker: Vikas Kumar (Overdue 28h)</p>
+                <p class="text-xs font-bold text-white">Aman Kumar <span class="text-slate-400 font-normal">(Room 202 - Bed B)</span></p>
+                <p class="text-[10px] text-slate-400">Sector 14 • UTR: <span class="font-mono text-slate-300">849204819283</span></p>
               </div>
-              <button onclick="pingCaretaker('Vikas')" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-indigo-500/30 px-2 py-1 rounded-lg">
-                Ping WhatsApp
+              <span class="text-xs font-mono font-bold text-emerald-400">₹7,700</span>
+            </div>
+            <div class="flex items-center justify-between text-[11px] pt-1 border-t border-slate-800/80">
+              <span class="text-amber-400 flex items-center gap-1 text-[10px]">
+                <i data-lucide="clock" class="w-3 h-3"></i> Direct UPI screenshot submitted
+              </span>
+              <button onclick="acknowledgePayment()" id="btn-ack-payment" class="bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg shadow flex items-center gap-1 transition-all">
+                <i data-lucide="check-check" class="w-3.5 h-3.5"></i>
+                <span data-i18n="btn_acknowledge">Acknowledge Payment</span>
               </button>
             </div>
+          </div>
+        </div>
+
+        <!-- ACTION CARD: Electricity Approval Card -->
+        <div id="owner-pending-electricity-card" class="bg-slate-900 border border-amber-500/40 rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <div class="p-1 rounded-md bg-amber-500/20 text-amber-400">
+                <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+              </div>
+              <h2 class="text-xs font-bold text-white uppercase tracking-wider" data-i18n="title_pending_elec">Room Electricity Approvals</h2>
+            </div>
+            <span class="text-[10px] font-mono text-amber-300" id="elec-approval-status-badge">1 Awaiting Publish</span>
+          </div>
+
+          <div class="bg-slate-950 p-3 rounded-xl border border-slate-800 space-y-2">
+            <div class="flex justify-between items-center text-xs">
+              <span class="text-white font-medium">Room 202 (Sector 14 • 2-Sharing)</span>
+              <span class="text-amber-400 font-mono font-bold">140 Units (₹1,400)</span>
+            </div>
+            <div class="text-[11px] text-slate-400 flex justify-between items-center">
+              <span>Readings: 1,240 → 1,380 (@ ₹10/unit)</span>
+              <span class="font-mono text-emerald-400">₹700 / bed</span>
+            </div>
+            <div class="pt-1.5 border-t border-slate-800 flex items-center justify-between">
+              <span class="text-[10px] text-slate-400 flex items-center gap-1">
+                <i data-lucide="image" class="w-3 h-3 text-indigo-400"></i> Meter Photo attached by Ram Singh
+              </span>
+              <button onclick="publishElectricityBill()" id="btn-publish-elec" class="bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg shadow flex items-center gap-1">
+                <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                <span data-i18n="btn_publish_bill">Review & Publish Bill</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Caretaker Cash Ledger & Reconciliation -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <div class="w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
+                <i data-lucide="wallet" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <h2 class="text-xs font-bold text-white uppercase tracking-wider" data-i18n="title_cash_reconciliation">Cash Ledger & Reconciliation</h2>
+                <p class="text-[10px] text-slate-400" data-i18n="formula_note">Balance = Opening + Inflow - Outflow - Handover</p>
+              </div>
+            </div>
+            <span class="text-[10px] bg-slate-800 text-slate-300 font-mono px-2 py-0.5 rounded" id="cash-filter-label">All Properties</span>
+          </div>
+
+          <div class="bg-slate-950 rounded-xl p-3 border border-slate-800 space-y-2 text-xs" id="cash-ledger-display">
+            <!-- Populated dynamically by updateOwnerDashboard() -->
+          </div>
+        </div>
+
+        <!-- Urgent Escalations Box (>24 Hrs) -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
+              <h2 class="text-xs font-bold text-white uppercase tracking-wider" data-i18n="title_complaints">Overdue Complaints (>24 Hrs)</h2>
+            </div>
+            <span class="text-xs font-mono text-rose-400 font-semibold" id="complaints-count">2 Tickets</span>
+          </div>
+
+          <div class="space-y-2" id="complaints-list">
+            <!-- Dynamic complaints rendered here -->
           </div>
         </div>
 
@@ -196,7 +256,7 @@
       <!-- ============================================== -->
       <!-- VIEW 2: CARETAKER DAILY WORK APP             -->
       <!-- ============================================== -->
-      <div id="view-caretaker" class="space-y-4 hidden">
+      <div id="view-caretaker" class="space-y-3.5 hidden">
         
         <!-- Caretaker Header Bar -->
         <div class="bg-indigo-950/40 border border-indigo-500/30 rounded-2xl p-3 flex items-center justify-between">
@@ -205,82 +265,107 @@
               RS
             </div>
             <div>
-              <p class="text-xs font-bold text-white">Ram Singh (Caretaker)</p>
-              <p class="text-[10px] text-indigo-300">Property: Sector 14 Branch (40 Beds)</p>
+              <p class="text-xs font-bold text-white" id="caretaker-name-display">Ram Singh (Caretaker)</p>
+              <p class="text-[10px] text-indigo-300" id="caretaker-property-display">Sector 14 Branch • 40 Beds</p>
             </div>
           </div>
-          <span class="text-[10px] bg-emerald-500/20 text-emerald-300 font-mono px-2 py-1 rounded-md">Online</span>
+          <span class="text-[10px] bg-emerald-500/20 text-emerald-300 font-mono px-2 py-0.5 rounded-md">Assigned Staff</span>
         </div>
 
         <!-- Feature 1: Sub-Meter Photo OCR & Split -->
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-3">
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-2">
               <div class="p-1.5 rounded-lg bg-amber-500/20 text-amber-400">
                 <i data-lucide="zap" class="w-4 h-4"></i>
               </div>
-              <h2 class="text-xs font-bold text-white uppercase tracking-wider">Sub-Meter Electricity Split</h2>
+              <h2 class="text-xs font-bold text-white uppercase tracking-wider" data-i18n="title_meter_split">Room Sub-Meter Calculation</h2>
             </div>
-            <span class="text-[10px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded font-mono">₹10/unit</span>
+            <span class="text-[10px] bg-slate-800 text-amber-300 px-2 py-0.5 rounded font-mono" id="caretaker-rate-badge">Rate: ₹10/unit</span>
           </div>
 
-          <p class="text-xs text-slate-400">
-            Snap meter photo or enter current reading. App automatically calculates unit difference and roommate splits.
+          <p class="text-xs text-slate-400" data-i18n="meter_desc">
+            Enter current reading, select sharing, and upload meter photo for owner verification.
           </p>
 
-          <div class="bg-slate-950 p-3 rounded-xl border border-slate-800 space-y-3">
-            <div class="flex items-center justify-between text-xs">
-              <span class="text-slate-300 font-medium">Room 202 (2-Sharing):</span>
-              <span class="text-slate-400 font-mono">Prev: 1,240 units</span>
+          <div class="bg-slate-950 p-3 rounded-xl border border-slate-800 space-y-2.5 text-xs">
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="text-[10px] text-slate-400 block mb-1" data-i18n="label_room">Room Number</label>
+                <select id="caretaker-room-select" onchange="onCaretakerRoomChange()" class="w-full bg-slate-900 border border-slate-700 text-white px-2 py-1.5 rounded-lg text-xs focus:outline-none focus:border-indigo-500">
+                  <option value="202" selected>Room 202 (2-Sharing)</option>
+                  <option value="104">Room 104 (3-Sharing)</option>
+                  <option value="301">Room 301 (Single)</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-[10px] text-slate-400 block mb-1" data-i18n="label_sharing">Sharing Count</label>
+                <select id="caretaker-sharing-select" onchange="calculateMeter()" class="w-full bg-slate-900 border border-slate-700 text-white px-2 py-1.5 rounded-lg text-xs focus:outline-none focus:border-indigo-500">
+                  <option value="1">1 Tenant (Single)</option>
+                  <option value="2" selected>2 Tenants (2-Sharing)</option>
+                  <option value="3">3 Tenants (3-Sharing)</option>
+                </select>
+              </div>
             </div>
 
-            <div class="flex items-center gap-2">
-              <input type="number" id="meter-input" value="1380" placeholder="New Reading" class="w-full bg-slate-900 border border-slate-700 text-white px-3 py-2 rounded-xl text-xs font-mono focus:outline-none focus:border-indigo-500">
-              <button onclick="calculateMeter()" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs px-3 py-2 rounded-xl font-semibold whitespace-nowrap flex items-center gap-1 shadow-md">
-                <i data-lucide="calculator" class="w-3.5 h-3.5"></i>
-                Split Bill
-              </button>
+            <div class="grid grid-cols-3 gap-2 items-center">
+              <div>
+                <label class="text-[10px] text-slate-400 block mb-1" data-i18n="label_prev">Prev Reading</label>
+                <input type="number" id="meter-prev" value="1240" readonly class="w-full bg-slate-900/60 border border-slate-800 text-slate-400 px-2.5 py-1.5 rounded-lg text-xs font-mono">
+              </div>
+              <div>
+                <label class="text-[10px] text-slate-400 block mb-1" data-i18n="label_curr">New Reading</label>
+                <input type="number" id="meter-current" value="1380" oninput="calculateMeter()" class="w-full bg-slate-900 border border-slate-700 text-white px-2.5 py-1.5 rounded-lg text-xs font-mono focus:outline-none focus:border-indigo-500">
+              </div>
+              <div>
+                <label class="text-[10px] text-slate-400 block mb-1" data-i18n="label_rate">Rate (₹/Unit)</label>
+                <input type="number" id="meter-rate" value="10" oninput="calculateMeter()" class="w-full bg-slate-900 border border-slate-700 text-white px-2.5 py-1.5 rounded-lg text-xs font-mono focus:outline-none focus:border-indigo-500">
+              </div>
             </div>
 
-            <!-- Calculated Split Result -->
-            <div id="meter-result" class="bg-slate-900/80 p-2.5 rounded-lg border border-slate-800 text-xs space-y-1.5">
-              <div class="flex justify-between text-slate-300">
-                <span>Units Consumed:</span>
-                <span class="font-mono text-white font-semibold">140 units</span>
+            <!-- Photo Upload Attachment Mockup -->
+            <div class="bg-slate-900 p-2 rounded-lg border border-dashed border-slate-700 flex items-center justify-between text-[11px]">
+              <div class="flex items-center gap-2">
+                <i data-lucide="camera" class="w-4 h-4 text-indigo-400"></i>
+                <span class="text-slate-300" id="photo-upload-label">meter_room202_may.jpg (Attached)</span>
               </div>
-              <div class="flex justify-between text-slate-300">
-                <span>Total Bill (140 × ₹10):</span>
-                <span class="font-mono text-amber-400 font-semibold">₹1,400</span>
-              </div>
-              <div class="flex justify-between text-emerald-400 font-bold pt-1 border-t border-slate-800">
-                <span>Per Roommate Share (2-Sharing):</span>
-                <span class="font-mono">₹700 / tenant</span>
-              </div>
+              <button onclick="simulatePhotoCapture()" class="text-[10px] bg-slate-800 hover:bg-slate-700 text-indigo-300 px-2 py-1 rounded">Retake</button>
             </div>
+
+            <!-- Calculation Output -->
+            <div id="meter-result" class="bg-slate-900 p-2.5 rounded-lg border border-slate-800 space-y-1.5">
+              <!-- Dynamically rendered -->
+            </div>
+
+            <!-- Submit to Owner Button -->
+            <button onclick="submitMeterToOwner()" id="btn-submit-meter" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white text-xs py-2 rounded-xl font-bold flex items-center justify-center gap-1.5 shadow transition-all">
+              <i data-lucide="send" class="w-3.5 h-3.5"></i>
+              <span data-i18n="btn_submit_meter">Submit to Owner for Review</span>
+            </button>
           </div>
         </div>
 
         <!-- Feature 2: Cash In Hand & Sabzi Expense -->
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-3">
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-2">
               <div class="p-1.5 rounded-lg bg-emerald-500/20 text-emerald-400">
                 <i data-lucide="receipt" class="w-4 h-4"></i>
               </div>
-              <h2 class="text-xs font-bold text-white uppercase tracking-wider">Log Cash / Daily Sabzi Expense</h2>
+              <h2 class="text-xs font-bold text-white uppercase tracking-wider" data-i18n="title_log_cash">Log Cash & Authorised Expenses</h2>
             </div>
           </div>
 
           <div class="grid grid-cols-2 gap-2">
-            <button onclick="alert('Demo: Cash collected ₹7,000 recorded for Bed 201-A')" class="bg-slate-950 hover:bg-slate-800 border border-slate-800 p-2.5 rounded-xl text-left">
+            <button onclick="logCashTransaction('in')" class="bg-slate-950 hover:bg-slate-850 border border-slate-800 p-2.5 rounded-xl text-left transition-all hover:border-emerald-500/40">
               <i data-lucide="arrow-down-left" class="w-4 h-4 text-emerald-400 mb-1"></i>
-              <span class="text-xs font-bold text-white block">Tenant Cash In</span>
-              <span class="text-[10px] text-slate-400">Collects rent in cash</span>
+              <span class="text-xs font-bold text-white block" data-i18n="btn_cash_in">+ Cash Received</span>
+              <span class="text-[10px] text-slate-400" data-i18n="desc_cash_in">Collect rent in cash</span>
             </button>
-            <button onclick="alert('Demo: Kitchen Sabzi bill ₹1,500 uploaded with photo')" class="bg-slate-950 hover:bg-slate-800 border border-slate-800 p-2.5 rounded-xl text-left">
+            <button onclick="logCashTransaction('out')" class="bg-slate-950 hover:bg-slate-850 border border-slate-800 p-2.5 rounded-xl text-left transition-all hover:border-amber-500/40">
               <i data-lucide="shopping-cart" class="w-4 h-4 text-amber-400 mb-1"></i>
-              <span class="text-xs font-bold text-white block">Kitchen / Repair</span>
-              <span class="text-[10px] text-slate-400">Deducts from cash</span>
+              <span class="text-xs font-bold text-white block" data-i18n="btn_cash_out">- Sabzi / Repair</span>
+              <span class="text-[10px] text-slate-400" data-i18n="desc_cash_out">Authorised expense</span>
             </button>
           </div>
         </div>
@@ -290,45 +375,47 @@
       <!-- ============================================== -->
       <!-- VIEW 3: TENANT BILLING & UPI DIRECT QR VIEW    -->
       <!-- ============================================== -->
-      <div id="view-tenant" class="space-y-4 hidden">
+      <div id="view-tenant" class="space-y-3.5 hidden">
         
         <!-- Tenant Welcome Header -->
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 flex items-center justify-between">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 flex items-center justify-between">
           <div class="flex items-center gap-2.5">
             <div class="w-9 h-9 rounded-full bg-violet-600 flex items-center justify-center font-bold text-white text-sm">
               AK
             </div>
             <div>
               <p class="text-xs font-bold text-white">Aman Kumar</p>
-              <p class="text-[10px] text-slate-400">Shree Ram PG • Room 202 - Bed B</p>
+              <p class="text-[10px] text-slate-400">Sector 14 PG • Room 202 - Bed B</p>
             </div>
           </div>
-          <span class="text-[10px] bg-indigo-500/20 text-indigo-300 font-mono px-2 py-0.5 rounded">May Due</span>
+          <span class="text-[10px] bg-indigo-500/20 text-indigo-300 font-mono px-2 py-0.5 rounded" id="tenant-month-tag">May 2026</span>
         </div>
 
         <!-- Itemized Monthly Bill Card -->
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
-          <h2 class="text-xs font-bold text-slate-300 uppercase tracking-wider">May 2026 Itemized Due</h2>
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex justify-between items-center">
+            <h2 class="text-xs font-bold text-slate-300 uppercase tracking-wider" data-i18n="title_monthly_due">Monthly Itemized Bill</h2>
+            <span class="text-[10px] font-mono text-emerald-400" id="bill-publish-status-tag">Published by Owner ✓</span>
+          </div>
           
           <div class="space-y-2 text-xs">
             <div class="flex justify-between items-center text-slate-300">
-              <span>Room Rent (2-Sharing AC):</span>
+              <span data-i18n="item_rent">Room Rent (2-Sharing AC):</span>
               <span class="font-mono font-medium text-white">₹7,000</span>
             </div>
             <div class="flex justify-between items-center text-slate-300">
-              <span class="flex items-center gap-1">
+              <span class="flex items-center gap-1" id="tenant-meter-detail">
                 Sub-Meter (70 Units @ ₹10):
-                <i data-lucide="info" class="w-3 h-3 text-slate-500"></i>
               </span>
-              <span class="font-mono font-medium text-amber-400">₹700</span>
+              <span class="font-mono font-medium text-amber-400" id="tenant-meter-charge">₹700</span>
             </div>
             <div class="flex justify-between items-center text-emerald-400 text-[11px]">
-              <span>Maintenance & WiFi:</span>
-              <span class="font-mono">Included</span>
+              <span data-i18n="item_amenities">WiFi, Housekeeping & Water:</span>
+              <span class="font-mono" data-i18n="val_included">Included</span>
             </div>
             <div class="flex justify-between items-center text-sm font-bold pt-2 border-t border-slate-800">
-              <span class="text-white">Total Amount Due:</span>
-              <span class="font-mono text-emerald-400 text-base">₹7,700</span>
+              <span class="text-white" data-i18n="total_amount_due">Total Amount Due:</span>
+              <span class="font-mono text-emerald-400 text-base" id="tenant-total-due">₹7,700</span>
             </div>
           </div>
         </div>
@@ -336,31 +423,78 @@
         <!-- Direct UPI QR (Zero Gateway Fee Architecture) -->
         <div class="bg-gradient-to-b from-slate-900 to-slate-950 border border-slate-800 rounded-2xl p-4 text-center space-y-3">
           <div>
-            <span class="text-xs font-bold text-white">Pay Direct to Owner's UPI QR</span>
-            <p class="text-[10px] text-slate-400 mt-0.5">0% Gateway Convenience Fees • Instant Acknowledge</p>
+            <span class="text-xs font-bold text-white block" data-i18n="qr_title">Pay Direct to Owner's Bank UPI QR</span>
+            <p class="text-[10px] text-slate-400 mt-0.5" data-i18n="qr_desc">No 2% Gateway MDR • Direct Bank-to-Bank Transfer</p>
           </div>
 
-          <!-- Dummy QR Code Graphic -->
-          <div class="w-36 h-36 mx-auto bg-white p-2 rounded-2xl shadow-lg flex items-center justify-center">
-            <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=upi://pay?pa=rameshpg@icici&pn=ShreeRamPG&am=7700" alt="UPI QR" class="w-full h-full rounded-lg">
+          <!-- Non-Payable Demo Watermarked QR Box -->
+          <div class="relative w-40 h-40 mx-auto bg-white p-2.5 rounded-2xl shadow-xl flex items-center justify-center">
+            <!-- Simulated QR Pattern SVG -->
+            <svg class="w-full h-full text-slate-900" viewBox="0 0 100 100" fill="currentColor">
+              <!-- Corner position squares -->
+              <rect x="5" y="5" width="25" height="25" fill="#1e1b4b"/>
+              <rect x="8" y="8" width="19" height="19" fill="#ffffff"/>
+              <rect x="11" y="11" width="13" height="13" fill="#1e1b4b"/>
+
+              <rect x="70" y="5" width="25" height="25" fill="#1e1b4b"/>
+              <rect x="73" y="8" width="19" height="19" fill="#ffffff"/>
+              <rect x="76" y="11" width="13" height="13" fill="#1e1b4b"/>
+
+              <rect x="5" y="70" width="25" height="25" fill="#1e1b4b"/>
+              <rect x="8" y="73" width="19" height="19" fill="#ffffff"/>
+              <rect x="11" y="76" width="13" height="13" fill="#1e1b4b"/>
+
+              <!-- Central mock matrix -->
+              <rect x="35" y="10" width="8" height="8"/>
+              <rect x="47" y="10" width="8" height="8"/>
+              <rect x="35" y="22" width="12" height="6"/>
+              <rect x="52" y="22" width="10" height="6"/>
+              <rect x="10" y="35" width="12" height="12"/>
+              <rect x="26" y="35" width="8" height="8"/>
+              <rect x="38" y="35" width="24" height="24" fill="#4338ca"/>
+              <rect x="66" y="35" width="10" height="8"/>
+              <rect x="80" y="35" width="10" height="12"/>
+              <rect x="10" y="52" width="8" height="10"/>
+              <rect x="22" y="52" width="10" height="12"/>
+              <rect x="68" y="48" width="12" height="10"/>
+              <rect x="84" y="52" width="6" height="10"/>
+              <rect x="35" y="66" width="12" height="8"/>
+              <rect x="52" y="66" width="14" height="8"/>
+              <rect x="35" y="78" width="8" height="12"/>
+              <rect x="47" y="78" width="18" height="12"/>
+              <rect x="70" y="78" width="20" height="12"/>
+            </svg>
+
+            <!-- Prominent Demo Overlay Watermark -->
+            <div class="absolute inset-0 bg-slate-950/75 backdrop-blur-[1px] rounded-2xl flex flex-col items-center justify-center p-2 text-center">
+              <span class="text-[11px] font-extrabold text-amber-400 uppercase tracking-wider font-mono">DEMO PREVIEW</span>
+              <span class="text-[9px] text-white/90 font-medium leading-tight mt-0.5">Do Not Scan To Pay Real Money</span>
+            </div>
           </div>
 
           <div class="bg-slate-950 border border-slate-800 py-1.5 px-3 rounded-xl inline-flex items-center gap-2 text-xs font-mono text-slate-300">
-            <span>rameshpg@icici</span>
-            <button onclick="navigator.clipboard.writeText('rameshpg@icici'); alert('UPI ID copied!')" class="text-indigo-400 hover:text-indigo-300">
+            <span>owner.ramesh@icici</span>
+            <button onclick="navigator.clipboard.writeText('owner.ramesh@icici'); showToast('Demo UPI ID copied')" class="text-indigo-400 hover:text-indigo-300">
               <i data-lucide="copy" class="w-3.5 h-3.5"></i>
             </button>
           </div>
 
-          <!-- Proof Upload / Acknowledge Simulation -->
-          <div class="pt-2 space-y-2">
-            <button id="btn-submit-proof" onclick="submitPaymentProof()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs py-2.5 rounded-xl font-bold flex items-center justify-center gap-1.5 shadow-lg transition-all">
+          <!-- Proof Upload / Acknowledge State Machine -->
+          <div class="pt-1 space-y-2">
+            <button id="btn-submit-proof" onclick="submitTenantProof()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white text-xs py-2.5 rounded-xl font-bold flex items-center justify-center gap-1.5 shadow-lg transition-all">
               <i data-lucide="upload" class="w-3.5 h-3.5"></i>
-              <span>Upload Payment Screenshot</span>
+              <span data-i18n="btn_submit_proof">Upload Payment Screenshot & Ref #</span>
             </button>
-            <p id="proof-status" class="text-[11px] text-slate-400">
-              Status: <span class="text-amber-400 font-semibold">Payment Pending</span>
-            </p>
+            
+            <div id="tenant-proof-status-card" class="bg-slate-950 p-2.5 rounded-xl border border-slate-800 text-[11px] text-left">
+              <div class="flex justify-between items-center">
+                <span class="text-slate-400">Payment Status:</span>
+                <span id="tenant-status-badge" class="text-amber-400 font-semibold font-mono">Pending Submission</span>
+              </div>
+              <p class="text-[10px] text-slate-500 mt-1" id="tenant-status-helper">
+                Once submitted, the payment will appear in the Owner's dashboard for explicit acknowledgment.
+              </p>
+            </div>
           </div>
         </div>
 
@@ -371,162 +505,820 @@
     <!-- Bottom Sticky CTA for Real PG Owners -->
     <div class="bg-slate-900/95 backdrop-blur-md border-t border-slate-800 p-3 flex items-center justify-between">
       <div>
-        <p class="text-xs font-bold text-white">Aapke PG ke naam ka App?</p>
-        <p class="text-[10px] text-slate-400">White-label setup in 48 hours</p>
+        <p class="text-xs font-bold text-white" data-i18n="cta_header">Aapke PG ke naam ka App?</p>
+        <p class="text-[10px] text-slate-400" data-i18n="cta_sub">Branded White-Label setup for Delhi NCR</p>
       </div>
       <button onclick="openLeadModal()" class="bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs px-3.5 py-2 rounded-xl font-bold shadow-lg flex items-center gap-1.5">
-        <span>Get Demo</span>
+        <span data-i18n="btn_get_demo">Get Demo</span>
         <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
       </button>
     </div>
 
   </div>
 
-  <!-- Lead Capture Modal -->
-  <div id="lead-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-    <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 w-full max-w-sm space-y-4 shadow-2xl">
+  <!-- Toast Notification Overlay -->
+  <div id="toast" class="fixed top-4 z-50 bg-indigo-600 text-white text-xs px-4 py-2 rounded-xl shadow-2xl transition-all duration-300 opacity-0 pointer-events-none transform -translate-y-2">
+    Notification
+  </div>
+
+  <!-- Lead Capture Modal (Real WhatsApp Link Integration) -->
+  <div id="lead-modal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 w-full max-w-sm space-y-3.5 shadow-2xl">
       <div class="flex justify-between items-center">
-        <h3 class="text-sm font-bold text-white">Get Your Own Branded PG App</h3>
-        <button onclick="closeLeadModal()" class="text-slate-400 hover:text-white">
+        <div>
+          <h3 class="text-sm font-bold text-white">Get Your Own Branded PG App</h3>
+          <p class="text-[11px] text-slate-400">Launch with your logo, sub-meters & UPI QR</p>
+        </div>
+        <button onclick="closeLeadModal()" class="text-slate-400 hover:text-white p-1">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
-      <p class="text-xs text-slate-300">
-        Enter your details to receive an interactive mobile demo customized with your PG name and bed count.
-      </p>
-      <div class="space-y-2 text-xs">
-        <input type="text" id="lead-pg-name" placeholder="Your PG / Hostel Name" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-white focus:outline-none focus:border-indigo-500">
-        <input type="tel" id="lead-phone" placeholder="WhatsApp Number" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-white focus:outline-none focus:border-indigo-500">
-        <select id="lead-beds" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-slate-300 focus:outline-none focus:border-indigo-500">
-          <option value="1">1 Building (20–50 Beds)</option>
-          <option value="multi" selected>Multi-Property (2–5 Buildings)</option>
-          <option value="large">Large Hostel (100+ Beds)</option>
-        </select>
+      
+      <div class="space-y-2.5 text-xs">
+        <div>
+          <label class="text-[11px] text-slate-300 block mb-1">Your PG / Hostel Name *</label>
+          <input type="text" id="lead-pg-name" placeholder="e.g. Royal Residency PG" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-indigo-500">
+        </div>
+        <div>
+          <label class="text-[11px] text-slate-300 block mb-1">WhatsApp Mobile Number *</label>
+          <input type="tel" id="lead-phone" placeholder="e.g. 9811000000" maxlength="10" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-indigo-500 font-mono">
+        </div>
+        <div>
+          <label class="text-[11px] text-slate-300 block mb-1">Property Size</label>
+          <select id="lead-beds" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-300 focus:outline-none focus:border-indigo-500">
+            <option value="1 Building (20–40 Beds)">1 Building (20–40 Beds)</option>
+            <option value="Multi-Property (2–5 PGs, 50–150 Beds)" selected>Multi-Property (2–5 PGs, 50–150 Beds)</option>
+            <option value="Large Student Hostel (150+ Beds)">Large Student Hostel (150+ Beds)</option>
+          </select>
+        </div>
       </div>
-      <button onclick="submitLead()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white text-xs py-2.5 rounded-xl font-bold shadow-md">
-        Request Custom Demo on WhatsApp
-      </button>
+
+      <div class="pt-1 space-y-2">
+        <button onclick="submitLeadWhatsApp()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs py-2.5 rounded-xl font-bold shadow-lg flex items-center justify-center gap-2">
+          <i data-lucide="message-square" class="w-4 h-4"></i>
+          <span>Open Direct WhatsApp Enquiry</span>
+        </button>
+        <p class="text-[10px] text-slate-500 text-center">
+          Opens WhatsApp with your prefilled details to connect directly with the developer.
+        </p>
+      </div>
     </div>
   </div>
 
+  <!-- APPLICATION LOGIC & STATE ENGINE -->
   <script>
-    // Initialize Icons
-    lucide.createIcons();
+    // ==========================================================
+    // RECONCILED DATASET ACROSS ALL PROPERTIES (Single Source of Truth)
+    // ==========================================================
+    const APP_DATA = {
+      lang: 'en',
+      currentRole: 'owner',
+      selectedProperty: 'all', // 'all', 'p1', 'p2', 'p3'
 
-    // Clock
+      properties: {
+        p1: {
+          id: 'p1',
+          name: 'Sector 14, Gurugram',
+          shortName: 'Sector 14 (40B)',
+          totalBeds: 40,
+          occupiedBeds: 36,
+          vacantBeds: 4,
+          rentCollected: 310000,
+          rentPending: 50000,
+          clearedBeds: 31,
+          pendingBeds: 5,
+          caretaker: 'Ram Singh',
+          caretakerRate: 10,
+          cashLedger: {
+            opening: 0,
+            received: 7000,
+            expenses: [
+              { item: 'Kitchen Vegetables & Milk', amount: 1500, receipt: true },
+              { item: 'Plumbing Washbasin Repair', amount: 500, receipt: true }
+            ],
+            handedOver: 0
+          },
+          complaints: [
+            { id: 'c1', room: 'Room 105', desc: 'WiFi router power adapter fused', overdue: '14h', urgent: false }
+          ]
+        },
+        p2: {
+          id: 'p2',
+          name: 'DLF Phase 3, Gurugram',
+          shortName: 'DLF Phase 3 (45B)',
+          totalBeds: 45,
+          occupiedBeds: 41,
+          vacantBeds: 4,
+          rentCollected: 396000,
+          rentPending: 55000,
+          clearedBeds: 36,
+          pendingBeds: 5,
+          caretaker: 'Vikas Kumar',
+          caretakerRate: 11,
+          cashLedger: {
+            opening: 1000,
+            received: 5000,
+            expenses: [
+              { item: 'Water Tanker emergency delivery', amount: 1200, receipt: true }
+            ],
+            handedOver: 1000
+          },
+          complaints: [
+            { id: 'c2', room: 'Room 302', desc: 'Geyser element fused & leaking', overdue: '28h overdue', urgent: true }
+          ]
+        },
+        p3: {
+          id: 'p3',
+          name: 'Sector 62, Noida',
+          shortName: 'Noida Sec 62 (35B)',
+          totalBeds: 35,
+          occupiedBeds: 31,
+          vacantBeds: 4,
+          rentCollected: 243000,
+          rentPending: 36000,
+          clearedBeds: 27,
+          pendingBeds: 4,
+          caretaker: 'Manoj Sharma',
+          caretakerRate: 10,
+          cashLedger: {
+            opening: 0,
+            received: 3000,
+            expenses: [
+              { item: 'Floor cleaner & sanitiser bulk pack', amount: 800, receipt: true }
+            ],
+            handedOver: 0
+          },
+          complaints: [
+            { id: 'c3', room: 'Room 208', desc: 'AC cooling coil dripping on desk', overdue: '26h overdue', urgent: true }
+          ]
+        }
+      },
+
+      // Dynamic Electricity Approval State
+      electricity: {
+        room: '202',
+        sharing: 2,
+        prevReading: 1240,
+        currentReading: 1380,
+        rate: 10,
+        units: 140,
+        totalAmount: 1400,
+        perBed: 700,
+        status: 'pending_approval' // 'draft', 'pending_approval', 'published'
+      },
+
+      // Dynamic Tenant Payment State
+      tenantPayment: {
+        tenantName: 'Aman Kumar',
+        room: 'Room 202 - Bed B',
+        propertyId: 'p1',
+        baseRent: 7000,
+        electricityShare: 700,
+        totalDue: 7700,
+        utr: '849204819283',
+        status: 'submitted_pending_ack' // 'due', 'submitted_pending_ack', 'acknowledged'
+      }
+    };
+
+    // Bilingual Dictionary
+    const I18N = {
+      en: {
+        platform_title: "White-Label PG Platform • Interactive Demo",
+        prototype_badge: "Demo Prototype",
+        role_owner: "Owner",
+        role_caretaker: "Caretaker",
+        role_tenant: "Tenant",
+        subtitle_owner: "Multi-Property Owner Mode",
+        subtitle_caretaker: "Caretaker Daily Work Mode",
+        subtitle_tenant: "Resident / Tenant App",
+        cycle_title: "5th of Month Billing Cycle",
+        today_badge: "Today",
+        kpi_occupancy: "Occupancy",
+        kpi_collected: "Rent Received",
+        kpi_pending: "Overdue",
+        title_pending_upi: "Pending UPI Verifications",
+        btn_acknowledge: "Acknowledge Payment",
+        title_pending_elec: "Room Electricity Approvals",
+        btn_publish_bill: "Review & Publish Bill",
+        title_cash_reconciliation: "Cash Ledger & Reconciliation",
+        formula_note: "Balance = Opening + Inflow - Outflow - Handover",
+        title_complaints: "Overdue Complaints (>24 Hrs)",
+        title_meter_split: "Room Sub-Meter Calculation",
+        meter_desc: "Enter current reading, select sharing, and upload meter photo for owner verification.",
+        label_room: "Room Number",
+        label_sharing: "Sharing Count",
+        label_prev: "Prev Reading",
+        label_curr: "New Reading",
+        label_rate: "Rate (₹/Unit)",
+        btn_submit_meter: "Submit to Owner for Review",
+        title_log_cash: "Log Cash & Authorised Expenses",
+        btn_cash_in: "+ Cash Received",
+        desc_cash_in: "Collect rent in cash",
+        btn_cash_out: "- Sabzi / Repair",
+        desc_cash_out: "Authorised expense",
+        title_monthly_due: "Monthly Itemized Bill",
+        item_rent: "Room Rent (2-Sharing AC):",
+        item_amenities: "WiFi, Housekeeping & Water:",
+        val_included: "Included",
+        total_amount_due: "Total Amount Due:",
+        qr_title: "Pay Direct to Owner's Bank UPI QR",
+        qr_desc: "No 2% Gateway MDR • Direct Bank-to-Bank Transfer",
+        btn_submit_proof: "Upload Payment Screenshot & Ref #",
+        cta_header: "Aapke PG ke naam ka App?",
+        cta_sub: "Branded White-Label setup for Delhi NCR",
+        btn_get_demo: "Get Demo"
+      },
+      hi: {
+        platform_title: "व्हाइट-लेबल पीजी प्लेटफॉर्म • लाइव डेमो",
+        prototype_badge: "डेमो प्रोटोटाइप",
+        role_owner: "मालिक (Owner)",
+        role_caretaker: "केयरटेकर",
+        role_tenant: "किरायेदार (Tenant)",
+        subtitle_owner: "मल्टी-प्रॉपर्टी ओनर डैशबोर्ड",
+        subtitle_caretaker: "केयरटेकर डेली वर्क मोड",
+        subtitle_tenant: "किरायेदार मोबाइल ऐप",
+        cycle_title: "महीने की 5 तारीख का हिसाब चक्र",
+        today_badge: "आज",
+        kpi_occupancy: "ऑक्यूपेंसी (Beds)",
+        kpi_collected: "किराया प्राप्त",
+        kpi_pending: "बकाया किराया",
+        title_pending_upi: "UPI पेमेंट सत्यापन (Pending)",
+        btn_acknowledge: "पुष्टि करें (Acknowledge)",
+        title_pending_elec: "बिजली सब-मीटर बिल अप्रूवल",
+        btn_publish_bill: "समीक्षा करें और बिल जारी करें",
+        title_cash_reconciliation: "केयरटेकर कैश लेज़र व हिसाब",
+        formula_note: "बैलेंस = पुराना कैश + मिला कैश - खर्च - मालिक को दिया",
+        title_complaints: "अटकी शिकायतें (>24 घंटे)",
+        title_meter_split: "कमरे का सब-मीटर कैलकुलेशन",
+        meter_desc: "नई रीडिंग दर्ज करें, शेयरिंग चुनें और मालिक को अप्रूवल के लिए भेजें।",
+        label_room: "कमरा नंबर",
+        label_sharing: "शेयरिंग (Roommates)",
+        label_prev: "पुरानी रीडिंग",
+        label_curr: "नई रीडिंग",
+        label_rate: "दर (₹/Unit)",
+        btn_submit_meter: "मालिक को अप्रूवल हेतु भेजें",
+        title_log_cash: "कैश व रोज़मर्रा खर्च दर्ज करें",
+        btn_cash_in: "+ कैश किराया मिला",
+        desc_cash_in: "किरायेदार से नकद प्राप्ति",
+        btn_cash_out: "- सब्ज़ी / रिपेयर खर्च",
+        desc_cash_out: "मालिक द्वारा स्वीकृत खर्च",
+        title_monthly_due: "मई 2026 मदवार बिल",
+        item_rent: "कमरा किराया (2-शेयरिंग AC):",
+        item_amenities: "वाईफाई, सफाई व पानी:",
+        val_included: "शामिल है",
+        total_amount_due: "कुल देय राशि:",
+        qr_title: "सीधे मालिक के बैंक UPI QR पर भुगतान",
+        qr_desc: "0% गेटवे फीस • सीधा बैंक-से-बैंक भुगतान",
+        btn_submit_proof: "पेमेंट स्क्रीनशॉट व UTR अपलोड करें",
+        cta_header: "आपके पीजी के नाम का अपना ऐप?",
+        cta_sub: "दिल्ली NCR के पीजी के लिए व्हाइट-लेबल सेटअप",
+        btn_get_demo: "डेमो देखें"
+      }
+    };
+
+    // ==========================================================
+    // INITIALIZATION & LIFECYCLE
+    // ==========================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      updateClock();
+      setInterval(updateClock, 1000);
+      calculateMeter();
+      updateOwnerDashboard();
+      updateTenantView();
+    });
+
     function updateClock() {
       const now = new Date();
       const hrs = String(now.getHours()).padStart(2, '0');
       const mins = String(now.getMinutes()).padStart(2, '0');
       document.getElementById('current-time').innerText = `${hrs}:${mins}`;
     }
-    setInterval(updateClock, 1000);
-    updateClock();
 
-    // Switch Role Tabs
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.innerText = msg;
+      toast.classList.remove('opacity-0', 'pointer-events-none', '-translate-y-2');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      setTimeout(() => {
+        toast.classList.remove('opacity-100', 'translate-y-0');
+        toast.classList.add('opacity-0', 'pointer-events-none', '-translate-y-2');
+      }, 2500);
+    }
+
+    // ==========================================================
+    // BILINGUAL TOGGLE
+    // ==========================================================
+    function toggleLang() {
+      APP_DATA.lang = APP_DATA.lang === 'en' ? 'hi' : 'en';
+      document.getElementById('lang-label').innerText = APP_DATA.lang === 'en' ? 'हिन्दी' : 'English';
+      
+      const brand = document.getElementById('app-brand-name');
+      brand.innerText = APP_DATA.lang === 'en' ? 'Shree Ram Living' : 'श्री राम लिविंग';
+
+      // Update static data-i18n elements
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (I18N[APP_DATA.lang][key]) {
+          el.innerText = I18N[APP_DATA.lang][key];
+        }
+      });
+
+      // Update dynamic subtitles
+      if (APP_DATA.currentRole === 'owner') {
+        document.getElementById('role-subtitle').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> ${I18N[APP_DATA.lang].subtitle_owner}`;
+      } else if (APP_DATA.currentRole === 'caretaker') {
+        document.getElementById('role-subtitle').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> ${I18N[APP_DATA.lang].subtitle_caretaker}`;
+      } else {
+        document.getElementById('role-subtitle').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-violet-400"></span> ${I18N[APP_DATA.lang].subtitle_tenant}`;
+      }
+
+      updateOwnerDashboard();
+      updateTenantView();
+    }
+
+    // ==========================================================
+    // ROLE SWITCHING ENGINE
+    // ==========================================================
     function switchRole(role) {
+      APP_DATA.currentRole = role;
+
       document.getElementById('view-owner').classList.add('hidden');
       document.getElementById('view-caretaker').classList.add('hidden');
       document.getElementById('view-tenant').classList.add('hidden');
 
-      document.getElementById('btn-owner').className = "flex-1 py-1.5 px-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all text-slate-300 hover:text-white";
-      document.getElementById('btn-caretaker').className = "flex-1 py-1.5 px-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all text-slate-300 hover:text-white";
-      document.getElementById('btn-tenant').className = "flex-1 py-1.5 px-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all text-slate-300 hover:text-white";
+      const btnOwner = document.getElementById('btn-owner');
+      const btnCaretaker = document.getElementById('btn-caretaker');
+      const btnTenant = document.getElementById('btn-tenant');
+
+      btnOwner.className = "flex-1 py-1.5 px-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all text-slate-300 hover:text-white";
+      btnCaretaker.className = "flex-1 py-1.5 px-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all text-slate-300 hover:text-white";
+      btnTenant.className = "flex-1 py-1.5 px-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all text-slate-300 hover:text-white";
 
       if (role === 'owner') {
         document.getElementById('view-owner').classList.remove('hidden');
-        document.getElementById('btn-owner').className = "flex-1 py-1.5 px-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-indigo-600 text-white shadow-md";
-        document.getElementById('role-subtitle').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Multi-Property Owner Mode`;
+        btnOwner.className = "flex-1 py-1.5 px-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-indigo-600 text-white shadow-md";
+        document.getElementById('role-subtitle').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> ${I18N[APP_DATA.lang].subtitle_owner}`;
+        updateOwnerDashboard();
       } else if (role === 'caretaker') {
         document.getElementById('view-caretaker').classList.remove('hidden');
-        document.getElementById('btn-caretaker').className = "flex-1 py-1.5 px-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-indigo-600 text-white shadow-md";
-        document.getElementById('role-subtitle').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Caretaker Daily Work Mode`;
+        btnCaretaker.className = "flex-1 py-1.5 px-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-indigo-600 text-white shadow-md";
+        document.getElementById('role-subtitle').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> ${I18N[APP_DATA.lang].subtitle_caretaker}`;
       } else if (role === 'tenant') {
         document.getElementById('view-tenant').classList.remove('hidden');
-        document.getElementById('btn-tenant').className = "flex-1 py-1.5 px-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-indigo-600 text-white shadow-md";
-        document.getElementById('role-subtitle').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-violet-400"></span> Resident / Tenant App`;
+        btnTenant.className = "flex-1 py-1.5 px-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-indigo-600 text-white shadow-md";
+        document.getElementById('role-subtitle').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-violet-400"></span> ${I18N[APP_DATA.lang].subtitle_tenant}`;
+        updateTenantView();
       }
+      lucide.createIcons();
     }
 
-    // Property Filter in Owner Mode
-    function selectProperty(prop) {
+    // ==========================================================
+    // MULTI-PROPERTY FILTER ENGINE (Owner View)
+    // ==========================================================
+    function selectProperty(propKey) {
+      APP_DATA.selectedProperty = propKey;
       const buttons = ['all', 'p1', 'p2', 'p3'];
       buttons.forEach(p => {
         const btn = document.getElementById(`prop-${p}`);
-        if (p === prop) {
-          btn.className = "px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap bg-indigo-600 text-white shadow-sm";
+        if (p === propKey) {
+          btn.className = "px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap bg-indigo-600 text-white shadow-sm transition-all";
         } else {
-          btn.className = "px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap text-slate-400 hover:text-slate-200";
+          btn.className = "px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap text-slate-400 hover:text-slate-200 transition-all";
         }
       });
+      updateOwnerDashboard();
     }
 
-    // Caretaker Sub-meter Calculator
-    function calculateMeter() {
-      const reading = parseInt(document.getElementById('meter-input').value) || 1380;
-      const prev = 1240;
-      const consumed = Math.max(0, reading - prev);
-      const total = consumed * 10;
-      const perHead = Math.round(total / 2);
+    function updateOwnerDashboard() {
+      const pKey = APP_DATA.selectedProperty;
+      let totalBeds = 0;
+      let occupiedBeds = 0;
+      let vacantBeds = 0;
+      let rentCollected = 0;
+      let rentPending = 0;
+      let clearedBeds = 0;
+      let pendingBeds = 0;
+      let complaintsList = [];
 
-      document.getElementById('meter-result').innerHTML = `
+      if (pKey === 'all') {
+        Object.values(APP_DATA.properties).forEach(p => {
+          totalBeds += p.totalBeds;
+          occupiedBeds += p.occupiedBeds;
+          vacantBeds += p.vacantBeds;
+          rentCollected += p.rentCollected;
+          rentPending += p.rentPending;
+          clearedBeds += p.clearedBeds;
+          pendingBeds += p.pendingBeds;
+          p.complaints.forEach(c => complaintsList.push({ ...c, property: p.shortName }));
+        });
+        document.getElementById('cash-filter-label').innerText = APP_DATA.lang === 'en' ? 'All 3 Properties' : 'सभी 3 पीजी';
+      } else {
+        const p = APP_DATA.properties[pKey];
+        totalBeds = p.totalBeds;
+        occupiedBeds = p.occupiedBeds;
+        vacantBeds = p.vacantBeds;
+        rentCollected = p.rentCollected;
+        rentPending = p.rentPending;
+        clearedBeds = p.clearedBeds;
+        pendingBeds = p.pendingBeds;
+        p.complaints.forEach(c => complaintsList.push({ ...c, property: p.shortName }));
+        document.getElementById('cash-filter-label').innerText = p.name;
+      }
+
+      // Format Indian Currency
+      const fmt = num => '₹' + num.toLocaleString('en-IN');
+
+      // Update KPIs
+      document.getElementById('kpi-occupancy-beds').innerText = `${occupiedBeds} / ${totalBeds}`;
+      document.getElementById('kpi-vacant-beds').innerHTML = `<i data-lucide="check" class="w-3 h-3"></i> ${vacantBeds} ${APP_DATA.lang === 'en' ? 'Vacant' : 'खाली'}`;
+      document.getElementById('kpi-rent-collected').innerText = fmt(rentCollected);
+      document.getElementById('kpi-cleared-beds').innerText = `${clearedBeds} ${APP_DATA.lang === 'en' ? 'Beds Paid' : 'बे्ड्स भुगतान'}`;
+      document.getElementById('kpi-rent-pending').innerText = fmt(rentPending);
+      document.getElementById('kpi-pending-beds').innerText = `${pendingBeds} ${APP_DATA.lang === 'en' ? 'Pending' : 'बकाया'}`;
+
+      // Update Reconciliation Banner
+      const bannerText = document.getElementById('banner-reconciliation-text');
+      if (APP_DATA.lang === 'en') {
+        bannerText.innerHTML = `<strong>${clearedBeds} of ${occupiedBeds} occupied beds</strong> cleared on your direct UPI QR. <strong>${pendingBeds} tenants</strong> pending. 0% Gateway commission deducted.`;
+      } else {
+        bannerText.innerHTML = `आपके सीधे UPI QR पर <strong>${occupiedBeds} में से ${clearedBeds} किरायेदारों</strong> का भुगतान पूरा। <strong>${pendingBeds} का हिसाब बाकी</strong>। 0% गेटवे फीस कटी।`;
+      }
+
+      // Update Pending Payment Card
+      const pendingPayCard = document.getElementById('owner-pending-payments-card');
+      const ackBtn = document.getElementById('btn-ack-payment');
+      if (APP_DATA.tenantPayment.status === 'submitted_pending_ack') {
+        pendingPayCard.classList.remove('hidden');
+        document.getElementById('pending-upi-count').innerText = APP_DATA.lang === 'en' ? '1 Verification Waiting' : '1 सत्यापन प्रतीक्षारत';
+        ackBtn.disabled = false;
+        ackBtn.className = "bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg shadow flex items-center gap-1 transition-all";
+        ackBtn.innerHTML = `<i data-lucide="check-check" class="w-3.5 h-3.5"></i> <span>${I18N[APP_DATA.lang].btn_acknowledge}</span>`;
+      } else if (APP_DATA.tenantPayment.status === 'acknowledged') {
+        pendingPayCard.classList.remove('hidden');
+        document.getElementById('pending-upi-count').innerText = APP_DATA.lang === 'en' ? 'All Verified ✓' : 'सभी सत्यापित ✓';
+        ackBtn.disabled = true;
+        ackBtn.className = "bg-slate-800 text-emerald-400 border border-emerald-500/30 text-[11px] font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1 cursor-default";
+        ackBtn.innerHTML = `<i data-lucide="check" class="w-3.5 h-3.5"></i> <span>${APP_DATA.lang === 'en' ? 'Acknowledged ✓' : 'स्वीकृत व रसीद भेजी ✓'}</span>`;
+      } else {
+        pendingPayCard.classList.add('hidden');
+      }
+
+      // Update Pending Electricity Card
+      const elecCard = document.getElementById('owner-pending-electricity-card');
+      const elecBtn = document.getElementById('btn-publish-elec');
+      if (APP_DATA.electricity.status === 'pending_approval') {
+        elecCard.classList.remove('hidden');
+        document.getElementById('elec-approval-status-badge').innerText = APP_DATA.lang === 'en' ? '1 Awaiting Publish' : '1 पेंडिंग अप्रूवल';
+        elecBtn.disabled = false;
+        elecBtn.className = "bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg shadow flex items-center gap-1";
+        elecBtn.innerHTML = `<i data-lucide="send" class="w-3.5 h-3.5"></i> <span>${I18N[APP_DATA.lang].btn_publish_bill}</span>`;
+      } else if (APP_DATA.electricity.status === 'published') {
+        elecCard.classList.remove('hidden');
+        document.getElementById('elec-approval-status-badge').innerText = APP_DATA.lang === 'en' ? 'Published to Tenants ✓' : 'किरायेदारों को जारी ✓';
+        elecBtn.disabled = true;
+        elecBtn.className = "bg-slate-800 text-indigo-300 border border-indigo-500/30 text-[11px] font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1 cursor-default";
+        elecBtn.innerHTML = `<i data-lucide="check" class="w-3.5 h-3.5"></i> <span>${APP_DATA.lang === 'en' ? 'Published' : 'जारी किया गया'}</span>`;
+      } else {
+        elecCard.classList.add('hidden');
+      }
+
+      // Render Cash Ledger Reconciliation
+      renderCashLedgerDisplay(pKey);
+
+      // Render Complaints
+      renderComplaintsList(complaintsList);
+
+      lucide.createIcons();
+    }
+
+    // ==========================================================
+    // CASH LEDGER & RECONCILIATION CALCULATION
+    // Formula: Balance = Opening + Received - Expenses - Handover
+    // ==========================================================
+    function renderCashLedgerDisplay(pKey) {
+      const container = document.getElementById('cash-ledger-display');
+      const fmt = num => '₹' + num.toLocaleString('en-IN');
+
+      let openingTotal = 0;
+      let receivedTotal = 0;
+      let expensesTotal = 0;
+      let handedOverTotal = 0;
+      let caretakersDetail = [];
+
+      const propsToScan = pKey === 'all' 
+        ? Object.values(APP_DATA.properties) 
+        : [APP_DATA.properties[pKey]];
+
+      propsToScan.forEach(p => {
+        const c = p.cashLedger;
+        let pExpenses = 0;
+        c.expenses.forEach(e => pExpenses += e.amount);
+
+        openingTotal += c.opening;
+        receivedTotal += c.received;
+        expensesTotal += pExpenses;
+        handedOverTotal += c.handedOver;
+
+        const pBalance = c.opening + c.received - pExpenses - c.handedOver;
+        caretakersDetail.push({
+          caretaker: p.caretaker,
+          property: p.shortName,
+          received: c.received,
+          expenses: pExpenses,
+          balance: pBalance,
+          latestExpense: c.expenses.length > 0 ? c.expenses[0] : null
+        });
+      });
+
+      const netBalance = openingTotal + receivedTotal - expensesTotal - handedOverTotal;
+
+      let html = '';
+      if (pKey === 'all') {
+        html = `
+          <div class="space-y-2">
+            <div class="flex justify-between items-center text-slate-300">
+              <span class="text-slate-400">Total Cash Collected by Caretakers:</span>
+              <span class="font-mono font-semibold text-emerald-400">${fmt(receivedTotal)}</span>
+            </div>
+            <div class="flex justify-between items-center text-slate-300">
+              <span class="text-slate-400">Total Authorised Spending (Sabzi/Repairs):</span>
+              <span class="font-mono font-semibold text-amber-400">- ${fmt(expensesTotal)}</span>
+            </div>
+            <div class="flex justify-between items-center font-bold text-xs pt-1.5 border-t border-slate-800">
+              <span class="text-slate-200">Net Cash Balance Owed by 3 Caretakers:</span>
+              <span class="text-emerald-400 font-mono text-sm">${fmt(netBalance)}</span>
+            </div>
+            <div class="pt-2 border-t border-slate-850 space-y-1.5 text-[11px] text-slate-400">
+              ${caretakersDetail.map(cd => `
+                <div class="flex justify-between items-center bg-slate-900/60 px-2 py-1.5 rounded-lg border border-slate-850">
+                  <span>${cd.caretaker} <span class="text-slate-500">(${cd.property})</span></span>
+                  <span class="font-mono text-white font-medium">Bal: ${fmt(cd.balance)}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      } else {
+        const cd = caretakersDetail[0];
+        html = `
+          <div class="space-y-1.5">
+            <div class="flex justify-between items-center text-slate-300">
+              <span class="text-slate-400">${cd.caretaker} (Cash In Hand):</span>
+              <span class="font-mono font-semibold text-white">${fmt(cd.received)}</span>
+            </div>
+            <div class="flex justify-between items-center text-[11px] text-slate-400 pt-1 border-t border-slate-850">
+              <span>${cd.latestExpense ? cd.latestExpense.item : 'Kitchen/Repair Expenses'}:</span>
+              <span class="text-amber-400 font-mono">- ${fmt(cd.expenses)} (Photo attached)</span>
+            </div>
+            <div class="flex justify-between items-center font-bold text-xs pt-1 border-t border-slate-800">
+              <span class="text-slate-200">Net Cash Handover Owed to Owner:</span>
+              <span class="text-emerald-400 font-mono">${fmt(cd.balance)}</span>
+            </div>
+          </div>
+        `;
+      }
+      container.innerHTML = html;
+    }
+
+    function renderComplaintsList(list) {
+      const container = document.getElementById('complaints-list');
+      document.getElementById('complaints-count').innerText = `${list.length} ${APP_DATA.lang === 'en' ? 'Tickets' : 'शिकायतें'}`;
+
+      if (list.length === 0) {
+        container.innerHTML = `<p class="text-xs text-slate-500 py-2">No pending complaints for this selection.</p>`;
+        return;
+      }
+
+      container.innerHTML = list.map(c => `
+        <div class="bg-slate-950 p-2.5 rounded-xl border ${c.urgent ? 'border-rose-900/40' : 'border-slate-800'} flex items-center justify-between">
+          <div>
+            <p class="text-xs font-semibold text-white flex items-center gap-1.5">
+              ${c.urgent ? '<span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>' : ''}
+              ${c.room}: ${c.desc}
+            </p>
+            <p class="text-[10px] text-slate-400 mt-0.5">${c.property} • <span class="${c.urgent ? 'text-rose-400 font-medium' : 'text-slate-400'}">${c.overdue}</span></p>
+          </div>
+          <button onclick="pingCaretakerWhatsApp('${c.room}', '${c.desc}')" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-indigo-500/30 px-2 py-1 rounded-lg shrink-0">
+            Ping WhatsApp
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function pingCaretakerWhatsApp(room, desc) {
+      showToast(`WhatsApp reminder simulated for ${room}`);
+      alert(`[Demo Simulation]\nWhatsApp Alert dispatched to Caretaker:\n"Urgent: Tenant in ${room} reported '${desc}'. Please resolve immediately."`);
+    }
+
+    // ==========================================================
+    // CARETAKER ELECTRICITY SUB-METER ENGINE
+    // ==========================================================
+    function onCaretakerRoomChange() {
+      const r = document.getElementById('caretaker-room-select').value;
+      const prevEl = document.getElementById('meter-prev');
+      const shareEl = document.getElementById('caretaker-sharing-select');
+
+      if (r === '202') {
+        prevEl.value = '1240';
+        shareEl.value = '2';
+      } else if (r === '104') {
+        prevEl.value = '820';
+        shareEl.value = '3';
+      } else if (r === '301') {
+        prevEl.value = '410';
+        shareEl.value = '1';
+      }
+      calculateMeter();
+    }
+
+    function calculateMeter() {
+      const prev = parseInt(document.getElementById('meter-prev').value) || 0;
+      const curr = parseInt(document.getElementById('meter-current').value) || prev;
+      const rate = parseFloat(document.getElementById('meter-rate').value) || 10;
+      const sharing = parseInt(document.getElementById('caretaker-sharing-select').value) || 1;
+
+      const units = Math.max(0, curr - prev);
+      const totalAmount = Math.round(units * rate);
+      const perHead = Math.round(totalAmount / sharing);
+
+      APP_DATA.electricity.prevReading = prev;
+      APP_DATA.electricity.currentReading = curr;
+      APP_DATA.electricity.rate = rate;
+      APP_DATA.electricity.sharing = sharing;
+      APP_DATA.electricity.units = units;
+      APP_DATA.electricity.totalAmount = totalAmount;
+      APP_DATA.electricity.perBed = perHead;
+
+      const resultBox = document.getElementById('meter-result');
+      resultBox.innerHTML = `
         <div class="flex justify-between text-slate-300">
-          <span>Units Consumed:</span>
-          <span class="font-mono text-white font-semibold">${consumed} units</span>
+          <span>Units Consumed (${curr} - ${prev}):</span>
+          <span class="font-mono text-white font-semibold">${units} units</span>
         </div>
         <div class="flex justify-between text-slate-300">
-          <span>Total Bill (${consumed} × ₹10):</span>
-          <span class="font-mono text-amber-400 font-semibold">₹${total}</span>
+          <span>Total Room Bill (${units} × ₹${rate}):</span>
+          <span class="font-mono text-amber-400 font-semibold">₹${totalAmount.toLocaleString('en-IN')}</span>
         </div>
         <div class="flex justify-between text-emerald-400 font-bold pt-1 border-t border-slate-800">
-          <span>Per Roommate Share (2-Sharing):</span>
-          <span class="font-mono">₹${perHead} / tenant</span>
+          <span>Split per Roommate (${sharing}-Sharing):</span>
+          <span class="font-mono text-sm">₹${perHead.toLocaleString('en-IN')} / tenant</span>
         </div>
       `;
     }
 
-    // Submit Tenant Proof Simulation
-    function submitPaymentProof() {
-      const btn = document.getElementById('btn-submit-proof');
-      const status = document.getElementById('proof-status');
-      btn.innerText = "Screenshot Uploaded (Ref #84920)";
-      btn.className = "w-full bg-slate-800 text-slate-300 text-xs py-2.5 rounded-xl font-medium border border-slate-700 cursor-not-allowed";
-      status.innerHTML = `Status: <span class="text-indigo-400 font-semibold">Awaiting Owner Acknowledge</span>`;
-      setTimeout(() => {
-        status.innerHTML = `Status: <span class="text-emerald-400 font-semibold">Acknowledged by Ramesh Ji ✓ (Receipt Sent on WhatsApp)</span>`;
-      }, 2500);
+    function simulatePhotoCapture() {
+      const label = document.getElementById('photo-upload-label');
+      label.innerText = "new_meter_capture_" + Math.floor(Math.random()*9000+1000) + ".jpg (Verified)";
+      showToast("Meter photo captured & attached");
     }
 
-    function pingCaretaker(name) {
-      alert(`Automated WhatsApp ping sent to Caretaker ${name}: 'Urgent complaint overdue in Room 302. Please resolve within 2 hours.'`);
+    function submitMeterToOwner() {
+      APP_DATA.electricity.status = 'pending_approval';
+      showToast("Meter calculation submitted to Owner for review");
+      
+      const btn = document.getElementById('btn-submit-meter');
+      btn.innerText = "Submitted to Owner ✓ (Awaiting Approval)";
+      btn.className = "w-full bg-slate-800 text-slate-400 text-xs py-2 rounded-xl font-bold border border-slate-700 cursor-default flex items-center justify-center gap-1.5";
+      
+      // Notify owner view
+      document.getElementById('owner-notification-badge').classList.remove('hidden');
+      updateOwnerDashboard();
     }
 
-    // Lead Modal Controls
+    function publishElectricityBill() {
+      APP_DATA.electricity.status = 'published';
+      APP_DATA.tenantPayment.electricityShare = APP_DATA.electricity.perBed;
+      APP_DATA.tenantPayment.totalDue = APP_DATA.tenantPayment.baseRent + APP_DATA.electricity.perBed;
+
+      showToast("Bill approved and published to Room 202 tenants!");
+      updateOwnerDashboard();
+      updateTenantView();
+    }
+
+    // ==========================================================
+    // LOG CASH & EXPENSES (Caretaker View)
+    // ==========================================================
+    function logCashTransaction(type) {
+      if (type === 'in') {
+        const amount = prompt("Enter Cash Rent collected from tenant (₹):", "7000");
+        if (amount && !isNaN(amount)) {
+          const val = parseInt(amount);
+          APP_DATA.properties.p1.cashLedger.received += val;
+          showToast(`₹${val} cash received recorded for Ram Singh`);
+          updateOwnerDashboard();
+        }
+      } else {
+        const desc = prompt("Enter expense description (e.g. Vegetables, Repair):", "Emergency Tanker Repair");
+        const amount = prompt("Enter amount spent from cash (₹):", "500");
+        if (amount && !isNaN(amount) && desc) {
+          const val = parseInt(amount);
+          APP_DATA.properties.p1.cashLedger.expenses.push({ item: desc, amount: val, receipt: true });
+          showToast(`₹${val} expense logged with receipt`);
+          updateOwnerDashboard();
+        }
+      }
+    }
+
+    // ==========================================================
+    // TENANT PAYMENT & OWNER ACKNOWLEDGE WORKFLOW
+    // ==========================================================
+    function updateTenantView() {
+      const elecCharge = APP_DATA.tenantPayment.electricityShare;
+      const total = APP_DATA.tenantPayment.totalDue;
+      const fmt = num => '₹' + num.toLocaleString('en-IN');
+
+      document.getElementById('tenant-meter-detail').innerText = `Sub-Meter (${APP_DATA.electricity.units / APP_DATA.electricity.sharing} Units @ ₹${APP_DATA.electricity.rate}):`;
+      document.getElementById('tenant-meter-charge').innerText = fmt(elecCharge);
+      document.getElementById('tenant-total-due').innerText = fmt(total);
+
+      const statusTag = document.getElementById('tenant-status-badge');
+      const helper = document.getElementById('tenant-status-helper');
+      const submitBtn = document.getElementById('btn-submit-proof');
+
+      if (APP_DATA.tenantPayment.status === 'due') {
+        statusTag.innerText = APP_DATA.lang === 'en' ? "Payment Pending" : "भुगतान बाकी";
+        statusTag.className = "text-rose-400 font-semibold font-mono";
+        helper.innerText = "Scan Owner UPI QR and submit screenshot.";
+        submitBtn.disabled = false;
+        submitBtn.className = "w-full bg-indigo-600 hover:bg-indigo-500 text-white text-xs py-2.5 rounded-xl font-bold flex items-center justify-center gap-1.5 shadow-lg transition-all";
+      } else if (APP_DATA.tenantPayment.status === 'submitted_pending_ack') {
+        statusTag.innerText = APP_DATA.lang === 'en' ? "Awaiting Owner Acknowledgment" : "मालिक के सत्यापन की प्रतीक्षा";
+        statusTag.className = "text-amber-400 font-semibold font-mono";
+        helper.innerText = "Payment reference #849204819283 submitted. Will be marked Paid when Ramesh Ji acknowledges.";
+        submitBtn.disabled = true;
+        submitBtn.className = "w-full bg-slate-800 text-slate-400 text-xs py-2.5 rounded-xl font-medium border border-slate-700 cursor-default";
+        submitBtn.innerText = "Proof Submitted (Ref #849204819283)";
+      } else if (APP_DATA.tenantPayment.status === 'acknowledged') {
+        statusTag.innerText = APP_DATA.lang === 'en' ? "Paid & Acknowledged ✓" : "भुगतान स्वीकृत व रसीद प्राप्त ✓";
+        statusTag.className = "text-emerald-400 font-semibold font-mono";
+        helper.innerText = "Receipt #REC-2026-05-8492 sent directly to your WhatsApp.";
+        submitBtn.disabled = true;
+        submitBtn.className = "w-full bg-emerald-950/40 text-emerald-300 border border-emerald-500/30 text-xs py-2.5 rounded-xl font-bold cursor-default flex items-center justify-center gap-1.5";
+        submitBtn.innerHTML = `<i data-lucide="check-circle" class="w-4 h-4"></i> <span>Paid & Confirmed by Owner</span>`;
+      }
+      lucide.createIcons();
+    }
+
+    function submitTenantProof() {
+      APP_DATA.tenantPayment.status = 'submitted_pending_ack';
+      showToast("Proof uploaded! Owner notified to acknowledge.");
+      updateTenantView();
+      updateOwnerDashboard();
+    }
+
+    function acknowledgePayment() {
+      // Genuine Owner Acknowledge Action
+      APP_DATA.tenantPayment.status = 'acknowledged';
+      
+      // Update property financial ledger
+      const p1 = APP_DATA.properties.p1;
+      p1.rentCollected += APP_DATA.tenantPayment.totalDue;
+      p1.rentPending = Math.max(0, p1.rentPending - APP_DATA.tenantPayment.totalDue);
+      p1.clearedBeds += 1;
+      p1.pendingBeds = Math.max(0, p1.pendingBeds - 1);
+
+      showToast("Payment acknowledged! WhatsApp receipt sent to Aman Kumar.");
+      updateOwnerDashboard();
+      updateTenantView();
+    }
+
+    // ==========================================================
+    // REAL WHATSAPP LEAD CAPTURE
+    // ==========================================================
     function openLeadModal() {
       document.getElementById('lead-modal').classList.remove('hidden');
     }
     function closeLeadModal() {
       document.getElementById('lead-modal').classList.add('hidden');
     }
-    function submitLead() {
-      const name = document.getElementById('lead-pg-name').value || "My PG";
-      const phone = document.getElementById('lead-phone').value || "Mobile";
-      alert(`Demo requested for ${name} (${phone})! You can direct this to your WhatsApp link.`);
-      closeLeadModal();
-    }
 
-    // Language Toggle
-    let isHindi = false;
-    function toggleLang() {
-      isHindi = !isHindi;
-      document.getElementById('lang-label').innerText = isHindi ? "English" : "हिन्दी";
-      if (isHindi) {
-        document.getElementById('app-brand-name').innerText = "श्री राम लिविंग";
-      } else {
-        document.getElementById('app-brand-name').innerText = "Shree Ram Living";
+    function submitLeadWhatsApp() {
+      const name = document.getElementById('lead-pg-name').value.trim();
+      const phone = document.getElementById('lead-phone').value.trim();
+      const beds = document.getElementById('lead-beds').value;
+
+      if (!name) {
+        alert("Please enter your PG or Hostel name.");
+        return;
       }
+      if (!phone || phone.length < 10) {
+        alert("Please enter a valid 10-digit WhatsApp number.");
+        return;
+      }
+
+      const text = encodeURIComponent(`Hello, I saw the PG Management App Demo. I want a custom white-label mobile app for my property:
+- PG Name: ${name}
+- WhatsApp: ${phone}
+- Size: ${beds}
+Please share details and live demo setup.`);
+
+      // Direct WhatsApp API URI
+      const waUrl = `https://wa.me/?text=${text}`;
+      window.open(waUrl, '_blank');
+      closeLeadModal();
+      showToast("WhatsApp enquiry created!");
     }
   </script>
 </body>
 </html>
-
