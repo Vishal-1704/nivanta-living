@@ -1,4 +1,21 @@
+# Dependencies
 reel1_video/node_modules/
 reel1_video/build/
 reel1_video/.remotion/
-out/*.png
+
+# Video production & internal assets (kept safe locally on D: drive)
+audio/
+reel1_video/
+out/
+*.mp3
+*.wav
+*.py
+*.pyc
+__pycache__/
+
+# Screenshots and temp files
+.edge_shot_*
+edge_err*.txt
+*.png
+*.jpg
+index_*.html
