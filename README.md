@@ -77,3 +77,4 @@ start index.html
 <p align="center">
   <sub>© 2026 Nivanta. Built for independent PG & co-living operators in Delhi NCR.</sub>
 </p>
+

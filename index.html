@@ -1478,6 +1478,429 @@ body{font-family:"Plus Jakarta Sans",Inter,ui-sans-serif,system-ui,-apple-system
 .reveal.in{opacity:1;transform:none}
 @media (prefers-reduced-motion: reduce){.reveal{opacity:1;transform:none;transition:none}}
 
+
+/* ====================================================================
+   MOBILE UX & CONVERSION ENGINE (CMO & CTO OPTIMIZATIONS)
+   ==================================================================== */
+
+/* Safe area & fluid base */
+html, body {
+  overflow-x: hidden;
+  max-width: 100vw;
+}
+input, select, textarea {
+  font-size: 16px !important; /* Prevents auto-zoom on iOS Safari */
+}
+
+/* Persistent Mobile Bottom Action Bar (Thumb Zone) */
+.mobile-bottom-bar {
+  display: none;
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 990;
+  background: rgba(11, 18, 32, 0.94);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-top: 1px solid rgba(148, 163, 184, 0.18);
+  padding: 10px 14px;
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.45);
+}
+@media (max-width: 768px) {
+  body { padding-bottom: 78px; }
+  .mobile-bottom-bar { display: block; }
+}
+.bottom-bar-inner {
+  max-width: 600px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.bottom-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: #94A3B8;
+}
+.status-pulse {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #22C55E;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25);
+  animation: statusPulse 2s infinite ease-in-out;
+}
+@keyframes statusPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.25); opacity: 0.7; }
+}
+.bottom-status b { display: block; color: #F8FAFC; font-size: 12px; font-weight: 700; line-height: 1.2; }
+.bottom-status small { font-size: 10px; color: #94A3B8; }
+.bottom-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.wa-quick-btn {
+  background: #15803D !important;
+  color: #FFFFFF !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 750;
+  border-radius: 12px;
+  box-shadow: 0 4px 14px rgba(34, 197, 94, 0.35);
+  text-decoration: none;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+.wa-quick-btn:hover, .wa-quick-btn:active {
+  background: #16A34A !important;
+  transform: scale(0.97);
+}
+.demo-quick-btn {
+  background: var(--accent) !important;
+  color: #0F172A !important;
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 800;
+  border-radius: 12px;
+  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.35);
+  white-space: nowrap;
+  border: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.demo-quick-btn:hover, .demo-quick-btn:active {
+  background: var(--accent-hover) !important;
+  transform: scale(0.97);
+}
+
+/* Header fixes for mobile */
+@media (max-width: 650px) {
+  .navin { padding: 8px 12px !important; }
+  .btn.wa-nav {
+    display: inline-flex !important;
+    padding: 7px 11px !important;
+    font-size: 12px !important;
+    gap: 5px !important;
+    border-radius: 10px !important;
+  }
+  .navactions .btn.primary {
+    display: none !important; /* Hide long button to make header spacious */
+  }
+  .nav .brand small { display: none !important; }
+}
+
+/* Hero typography & fluid mobile sizing */
+@media (max-width: 650px) {
+  .hero-band { padding: 20px 0 36px 0; }
+  .hero { gap: 24px !important; padding: 16px 0 !important; }
+  .hero-band h1 {
+    font-size: clamp(28px, 7.5vw, 36px) !important;
+    line-height: 1.15 !important;
+    margin-bottom: 12px !important;
+  }
+  .hero-copy {
+    font-size: 14.5px !important;
+    line-height: 1.55 !important;
+    margin-bottom: 18px !important;
+  }
+  .hero-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+  }
+  .hero-actions .btn {
+    width: 100% !important;
+    justify-content: center;
+    padding: 13px 18px !important;
+    font-size: 14.5px !important;
+  }
+  .hero-proof {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    margin-top: 16px !important;
+  }
+  .proof-item { font-size: 12.5px; }
+}
+
+/* Fluid Phone Mockup (Eliminates blurry transform scale) */
+@media (max-width: 650px) {
+  .phone-cluster {
+    height: auto !important;
+    transform: none !important;
+    display: flex;
+    justify-content: center;
+    padding: 10px 0;
+  }
+  .phone.phone-main {
+    max-width: 330px !important;
+    width: 100% !important;
+    transform: none !important;
+    margin: 0 auto !important;
+    border-width: 8px !important;
+    border-radius: 36px !important;
+  }
+  .phone.phone-sec, .phone.phone-ter {
+    display: none !important;
+  }
+  .role-tabs {
+    display: flex;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 6px;
+    padding-bottom: 4px;
+    width: 100%;
+  }
+  .role-tab {
+    flex: 1;
+    min-width: 95px;
+    text-align: center;
+    padding: 10px 6px !important;
+    font-size: 12.5px !important;
+  }
+}
+
+/* Rent Leakage Calculator (Generative UI / Lead Hook) */
+.leak-calc-section {
+  padding: 36px 0;
+  background: var(--navy-2);
+  border-top: 1px solid rgba(148, 163, 184, 0.12);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+  position: relative;
+}
+.leak-card {
+  background: radial-gradient(circle at 80% 20%, rgba(79, 70, 229, 0.22), rgba(11, 18, 32, 0.95) 70%);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 20px;
+  padding: 24px 18px;
+  color: #F8FAFC;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+}
+@media (min-width: 768px) {
+  .leak-card { padding: 36px 32px; }
+}
+.calc-badge {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #FCD34D;
+  background: rgba(245, 158, 11, 0.15);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  padding: 4px 10px;
+  border-radius: 999px;
+  margin-bottom: 12px;
+}
+.leak-header h2 {
+  font-size: clamp(22px, 5vw, 30px);
+  font-weight: 800;
+  color: #FFFFFF;
+  line-height: 1.25;
+  margin-bottom: 8px;
+}
+.leak-header p {
+  font-size: 13.5px;
+  color: #CBD5E1;
+  line-height: 1.5;
+  max-width: 620px;
+  margin-bottom: 20px;
+}
+.calc-step {
+  margin-bottom: 16px;
+}
+.calc-step label {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: #94A3B8;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 8px;
+}
+.chip-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chip {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  color: #E2E8F0;
+  padding: 9px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  touch-action: manipulation;
+}
+.chip:hover {
+  background: rgba(255, 255, 255, 0.10);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+.chip.active {
+  background: var(--primary);
+  border-color: #818CF8;
+  color: #FFFFFF;
+  box-shadow: 0 4px 14px rgba(79, 70, 229, 0.45);
+}
+.calc-results {
+  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid rgba(148, 163, 184, 0.15);
+  border-radius: 16px;
+  padding: 16px;
+  margin-top: 20px;
+}
+.calc-stat {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  color: #CBD5E1;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.10);
+}
+.calc-stat strong {
+  color: #F8FAFC;
+  font-weight: 750;
+}
+.calc-total {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 14px;
+}
+@media (min-width: 600px) {
+  .calc-total {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+  }
+}
+.calc-total span {
+  display: block;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #FCD34D;
+  font-weight: 800;
+}
+.calc-total strong {
+  font-size: 26px;
+  font-weight: 900;
+  color: #F59E0B;
+  letter-spacing: -0.02em;
+}
+.calc-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 13px 20px;
+  font-size: 14.5px;
+  font-weight: 800;
+  border-radius: 12px;
+  text-decoration: none;
+  width: 100%;
+}
+@media (min-width: 600px) {
+  .calc-cta { width: auto; }
+}
+
+/* Native Bottom Sheet on Mobile for Lead Capture */
+@media (max-width: 650px) {
+  .modal-backdrop {
+    align-items: flex-end !important;
+    padding: 0 !important;
+  }
+  .modal-card {
+    width: 100% !important;
+    max-height: 90vh !important;
+    overflow-y: auto !important;
+    border-bottom-left-radius: 0 !important;
+    border-bottom-right-radius: 0 !important;
+    border-top-left-radius: 24px !important;
+    border-top-right-radius: 24px !important;
+    padding: 24px 18px !important;
+    animation: slideUpSheet 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  }
+  @keyframes slideUpSheet {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
+  }
+}
+.modal-pill-tag {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #FCD34D;
+  background: rgba(245, 158, 11, 0.15);
+  padding: 3px 8px;
+  border-radius: 999px;
+  margin-bottom: 8px;
+}
+.sheet-step {
+  margin-bottom: 12px;
+}
+.sheet-step label {
+  display: block;
+  font-size: 12px;
+  font-weight: 750;
+  color: #CBD5E1;
+  margin-bottom: 6px;
+}
+.sheet-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sheet-chip {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  color: #E2E8F0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  touch-action: manipulation;
+}
+.sheet-chip:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.sheet-chip.active {
+  background: var(--primary);
+  border-color: #818CF8;
+  color: #FFFFFF;
+}
+.sheet-submit-btn {
+  width: 100%;
+  padding: 14px;
+  font-size: 15px;
+  font-weight: 800;
+  border-radius: 14px;
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
 </style>
 </head>
 <body>
@@ -1574,6 +1997,61 @@ body{font-family:"Plus Jakarta Sans",Inter,ui-sans-serif,system-ui,-apple-system
   </div>
 </div>
 </section>
+
+<!-- Interactive Rent Leakage Calculator (Generative UI / Lead Magnet) -->
+<section class="leak-calc-section" id="calculator">
+  <div class="wrap">
+    <div class="leak-card">
+      <div class="leak-header">
+        <span class="calc-badge">⚡ INSTANT OPERATIONAL AUDIT</span>
+        <h2>How Much Money Is Your PG Leaking Every Month?</h2>
+        <p>Select your property size to calculate estimated monthly losses from manual sub-meter math, unverified UPI screenshots, and caretaker cash gaps.</p>
+      </div>
+
+      <div class="calc-body">
+        <div class="calc-step">
+          <label>1. Total Beds You Manage:</label>
+          <div class="chip-group" id="bedChips">
+            <button type="button" class="chip" onclick="setCalcBeds(50, this)">50 Beds</button>
+            <button type="button" class="chip" onclick="setCalcBeds(100, this)">100 Beds</button>
+            <button type="button" class="chip active" onclick="setCalcBeds(186, this)">186 Beds (Avg)</button>
+            <button type="button" class="chip" onclick="setCalcBeds(300, this)">300+ Beds</button>
+          </div>
+        </div>
+
+        <div class="calc-step">
+          <label>2. Average Monthly Bed Rent:</label>
+          <div class="chip-group" id="rentChips">
+            <button type="button" class="chip" onclick="setCalcRent(8000, this)">₹8,000</button>
+            <button type="button" class="chip active" onclick="setCalcRent(12000, this)">₹12,000</button>
+            <button type="button" class="chip" onclick="setCalcRent(16000, this)">₹16,000</button>
+          </div>
+        </div>
+
+        <div class="calc-results">
+          <div class="calc-stat">
+            <span>Sub-Meter Unit Math & Roommate Dispute Leak:</span>
+            <strong id="leakSubmeter">₹13,020 / mo</strong>
+          </div>
+          <div class="calc-stat">
+            <span>Fake UTR Screenshots & Unverified Chits:</span>
+            <strong id="leakUpi">₹18,600 / mo</strong>
+          </div>
+          <div class="calc-total">
+            <div>
+              <span>Estimated Total Monthly Leakage</span>
+              <strong id="leakTotal">₹31,620 / month</strong>
+            </div>
+            <a class="btn primary calc-cta" id="calcWhatsAppBtn" href="https://wa.me/917706969077?text=Hi%20Vishal%2C%20I%20run%20186%20beds%20in%20Delhi%20NCR.%20My%20calculated%20monthly%20leakage%20is%20approx%20₹31%2C620.%20Want%20to%20see%20how%20Nivanta%20fixes%20this." target="_blank" rel="noopener">
+              Fix with Nivanta ➔ WhatsApp Demo
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
 
 <!-- Section 2: Problem Section -->
 <section class="section">
@@ -2940,6 +3418,100 @@ setRole('owner');
   els.forEach(el => io.observe(el));
 })();
 
+</script>
+
+
+<!-- Mobile Persistent Action Bar (Thumb Zone) -->
+<div class="mobile-bottom-bar" id="mobileBottomBar">
+  <div class="bottom-bar-inner">
+    <div class="bottom-status">
+      <span class="status-pulse"></span>
+      <div>
+        <b>Nivanta Platform</b>
+        <small>Delhi NCR · Live Demo</small>
+      </div>
+    </div>
+    <div class="bottom-actions">
+      <a class="wa-quick-btn" href="https://wa.me/917706969077?text=Hi%20Vishal%2C%20I%20saw%20Nivanta%20on%20Instagram.%20I%20manage%20a%20PG%20in%20Delhi%20NCR%20and%20want%20to%20see%20a%20live%20demo." target="_blank" rel="noopener">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-5.46-4.45-9.92-9.91-9.92z"/>
+        </svg>
+        <span>WhatsApp</span>
+      </a>
+      <button class="demo-quick-btn" onclick="openLead()">
+        <span>Walkthrough</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+
+<script>
+// Rent Leakage Calculator State
+let calcBeds = 186;
+let calcRent = 12000;
+
+function updateCalc() {
+  // Conservative estimate: ~70 rs/bed/mo lost in meter roundoff/disputes, ~100 rs/bed/mo in late dues & fake UTR leak
+  const submeterLoss = Math.round(calcBeds * 70);
+  const upiLoss = Math.round(calcBeds * 100);
+  const total = submeterLoss + upiLoss;
+
+  document.getElementById('leakSubmeter').textContent = '₹' + submeterLoss.toLocaleString('en-IN') + ' / mo';
+  document.getElementById('leakUpi').textContent = '₹' + upiLoss.toLocaleString('en-IN') + ' / mo';
+  document.getElementById('leakTotal').textContent = '₹' + total.toLocaleString('en-IN') + ' / month';
+
+  const waBtn = document.getElementById('calcWhatsAppBtn');
+  const msg = `Hi Vishal, I manage ${calcBeds} beds in Delhi NCR. Calculated approx ₹${total.toLocaleString('en-IN')} monthly leakage on your website. Want to see how Nivanta fixes this.`;
+  waBtn.href = `https://wa.me/917706969077?text=${encodeURIComponent(msg)}`;
+}
+
+function setCalcBeds(beds, btn) {
+  calcBeds = beds;
+  document.querySelectorAll('#bedChips .chip').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+  updateCalc();
+}
+
+function setCalcRent(rent, btn) {
+  calcRent = rent;
+  document.querySelectorAll('#rentChips .chip').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+  updateCalc();
+}
+
+// Mobile Sheet Selection State
+const sheetData = {
+  city: 'Gurugram',
+  beds: '50 to 150 Beds',
+  challenge: 'Sub-meter AC calculations & roommate disputes'
+};
+
+function selectSheetChip(btn, category, value) {
+  sheetData[category] = value;
+  btn.parentElement.querySelectorAll('.sheet-chip').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+// Replace leadForm submit listener
+document.addEventListener('DOMContentLoaded', () => {
+  const form = document.getElementById('leadForm');
+  if (form) {
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      const phone = document.getElementById('leadPhone') ? document.getElementById('leadPhone').value : '';
+      const summary = `*NIVANTA WALKTHROUGH REQUEST*\n` +
+        `📍 Location: ${sheetData.city}\n` +
+        `🛏️ Total Beds: ${sheetData.beds}\n` +
+        `⚡ Priority Challenge: ${sheetData.challenge}` +
+        (phone ? `\n📱 Phone: ${phone}` : '') +
+        `\n🌐 Source: Instagram Demo (@nivantaliving)`;
+
+      openWhatsApp(summary);
+      closeLead();
+    });
+  }
+});
 </script>
 
 </body>
