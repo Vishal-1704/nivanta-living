@@ -1998,29 +1998,29 @@ input, select, textarea {
 </div>
 </section>
 
-<!-- Interactive Rent Leakage Calculator (Generative UI / Lead Magnet) -->
+<!-- Rent Follow-up Calculator: arithmetic on the visitor's own inputs only -->
 <section class="leak-calc-section" id="calculator">
   <div class="wrap">
     <div class="leak-card">
       <div class="leak-header">
-        <span class="calc-badge">⚡ INSTANT OPERATIONAL AUDIT</span>
-        <h2>How Much Money Is Your PG Leaking Every Month?</h2>
-        <p>Select your property size to calculate estimated monthly losses from manual sub-meter math, unverified UPI screenshots, and caretaker cash gaps.</p>
+        <span class="calc-badge">YOUR NUMBERS · 30 SECONDS</span>
+        <h2>How Much Rent Are You Chasing After The Due Date?</h2>
+        <p>Pick your own numbers. This is simple arithmetic on your inputs, not a promise of savings.</p>
       </div>
 
       <div class="calc-body">
         <div class="calc-step">
-          <label>1. Total Beds You Manage:</label>
+          <label>1. Total beds you manage:</label>
           <div class="chip-group" id="bedChips">
-            <button type="button" class="chip" onclick="setCalcBeds(50, this)">50 Beds</button>
-            <button type="button" class="chip" onclick="setCalcBeds(100, this)">100 Beds</button>
-            <button type="button" class="chip active" onclick="setCalcBeds(186, this)">186 Beds (Avg)</button>
-            <button type="button" class="chip" onclick="setCalcBeds(300, this)">300+ Beds</button>
+            <button type="button" class="chip" onclick="setCalcBeds(50, this)">50</button>
+            <button type="button" class="chip active" onclick="setCalcBeds(100, this)">100</button>
+            <button type="button" class="chip" onclick="setCalcBeds(200, this)">200</button>
+            <button type="button" class="chip" onclick="setCalcBeds(300, this)">300+</button>
           </div>
         </div>
 
         <div class="calc-step">
-          <label>2. Average Monthly Bed Rent:</label>
+          <label>2. Average monthly rent per bed:</label>
           <div class="chip-group" id="rentChips">
             <button type="button" class="chip" onclick="setCalcRent(8000, this)">₹8,000</button>
             <button type="button" class="chip active" onclick="setCalcRent(12000, this)">₹12,000</button>
@@ -2028,24 +2028,34 @@ input, select, textarea {
           </div>
         </div>
 
+        <div class="calc-step">
+          <label>3. Share of tenants who pay after the due date:</label>
+          <div class="chip-group" id="lateChips">
+            <button type="button" class="chip" onclick="setCalcLate(10, this)">10%</button>
+            <button type="button" class="chip active" onclick="setCalcLate(20, this)">20%</button>
+            <button type="button" class="chip" onclick="setCalcLate(30, this)">30%</button>
+          </div>
+        </div>
+
         <div class="calc-results">
           <div class="calc-stat">
-            <span>Sub-Meter Unit Math & Roommate Dispute Leak:</span>
-            <strong id="leakSubmeter">₹13,020 / mo</strong>
+            <span>Rent you track every month:</span>
+            <strong id="calcTotalRent">₹12,00,000</strong>
           </div>
           <div class="calc-stat">
-            <span>Fake UTR Screenshots & Unverified Chits:</span>
-            <strong id="leakUpi">₹18,600 / mo</strong>
+            <span>Meter bills to verify (about 2 beds per room):</span>
+            <strong id="calcRooms">50 rooms</strong>
           </div>
           <div class="calc-total">
             <div>
-              <span>Estimated Total Monthly Leakage</span>
-              <strong id="leakTotal">₹31,620 / month</strong>
+              <span>Rent you may be following up on</span>
+              <strong id="calcChase">₹2,40,000</strong>
             </div>
-            <a class="btn primary calc-cta" id="calcWhatsAppBtn" href="https://wa.me/917706969077?text=Hi%20Vishal%2C%20I%20run%20186%20beds%20in%20Delhi%20NCR.%20My%20calculated%20monthly%20leakage%20is%20approx%20₹31%2C620.%20Want%20to%20see%20how%20Nivanta%20fixes%20this." target="_blank" rel="noopener">
-              Fix with Nivanta ➔ WhatsApp Demo
+            <a class="btn primary calc-cta" id="calcWhatsAppBtn" href="#" target="_blank" rel="noopener">
+              See how Nivanta tracks this on WhatsApp
             </a>
           </div>
+          <small style="display:block;margin-top:10px;color:#94A3B8;font-size:11px;">Illustrative. Based only on the numbers you selected.</small>
         </div>
       </div>
     </div>
@@ -2074,7 +2084,7 @@ input, select, textarea {
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
         </div>
         <h3>Sub-Meter Disputes</h3>
-        <p>Roommates arguing over unverified diary readings. Without photo proof, owners lose thousands every month absorbing unpaid bills.</p>
+        <p>Roommates arguing over unverified diary readings. Without photo proof, every bill becomes an argument you have to settle yourself.</p>
       </div>
       <div class="problem-card">
         <div class="icon-box">
@@ -3447,38 +3457,31 @@ setRole('owner');
 
 
 <script>
-// Rent Leakage Calculator State
-let calcBeds = 186;
+// Rent follow-up calculator (arithmetic on visitor inputs only)
+let calcBeds = 100;
 let calcRent = 12000;
+let calcLate = 20;
+const inr = n => '₹' + Math.round(n).toLocaleString('en-IN');
 
 function updateCalc() {
-  // Conservative estimate: ~70 rs/bed/mo lost in meter roundoff/disputes, ~100 rs/bed/mo in late dues & fake UTR leak
-  const submeterLoss = Math.round(calcBeds * 70);
-  const upiLoss = Math.round(calcBeds * 100);
-  const total = submeterLoss + upiLoss;
+  const totalRent = calcBeds * calcRent;
+  const chase = totalRent * calcLate / 100;
+  document.getElementById('calcTotalRent').textContent = inr(totalRent);
+  document.getElementById('calcRooms').textContent = Math.round(calcBeds / 2) + ' rooms';
+  document.getElementById('calcChase').textContent = inr(chase);
 
-  document.getElementById('leakSubmeter').textContent = '₹' + submeterLoss.toLocaleString('en-IN') + ' / mo';
-  document.getElementById('leakUpi').textContent = '₹' + upiLoss.toLocaleString('en-IN') + ' / mo';
-  document.getElementById('leakTotal').textContent = '₹' + total.toLocaleString('en-IN') + ' / month';
-
-  const waBtn = document.getElementById('calcWhatsAppBtn');
-  const msg = `Hi Vishal, I manage ${calcBeds} beds in Delhi NCR. Calculated approx ₹${total.toLocaleString('en-IN')} monthly leakage on your website. Want to see how Nivanta fixes this.`;
-  waBtn.href = `https://wa.me/917706969077?text=${encodeURIComponent(msg)}`;
+  const msg = `Hi, I manage about ${calcBeds} beds at around ${inr(calcRent)} rent. I'd like to see how Nivanta tracks rent and meter bills across my PGs.`;
+  document.getElementById('calcWhatsAppBtn').href = `https://wa.me/917706969077?text=${encodeURIComponent(msg)}`;
 }
 
-function setCalcBeds(beds, btn) {
-  calcBeds = beds;
-  document.querySelectorAll('#bedChips .chip').forEach(c => c.classList.remove('active'));
+function pickChip(groupId, btn) {
+  document.querySelectorAll('#' + groupId + ' .chip').forEach(c => c.classList.remove('active'));
   btn.classList.add('active');
-  updateCalc();
 }
-
-function setCalcRent(rent, btn) {
-  calcRent = rent;
-  document.querySelectorAll('#rentChips .chip').forEach(c => c.classList.remove('active'));
-  btn.classList.add('active');
-  updateCalc();
-}
+function setCalcBeds(v, btn) { calcBeds = v; pickChip('bedChips', btn); updateCalc(); }
+function setCalcRent(v, btn) { calcRent = v; pickChip('rentChips', btn); updateCalc(); }
+function setCalcLate(v, btn) { calcLate = v; pickChip('lateChips', btn); updateCalc(); }
+document.addEventListener('DOMContentLoaded', updateCalc);
 
 // Mobile Sheet Selection State
 const sheetData = {
