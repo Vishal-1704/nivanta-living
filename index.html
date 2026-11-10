@@ -7,9 +7,9 @@
   <meta name="theme-color" content="#0B1220">
   <meta name="description"
     content="Photo-verified sub-meters, direct UPI rent collection, and automated WhatsApp receipts. Complete operational control over your Delhi NCR properties.">
-  <title>Nivanta — Run Your PG Portfolio on Autopilot</title>
+  <title>Nivanta — Run All Your PG Properties on Autopilot</title>
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Nivanta — Run Your PG Portfolio on Autopilot">
+  <meta property="og:title" content="Nivanta — Run All Your PG Properties on Autopilot">
   <meta property="og:description"
     content="Photo-verified sub-meters, direct UPI rent collection, and automated WhatsApp receipts across Gurugram, Noida & Delhi NCR.">
   <meta property="og:site_name" content="Nivanta">
@@ -939,9 +939,10 @@
     }
 
     .mobile-stage .phone.secondary-phone {
-      transform: translateY(20px) scale(0.92) rotate(4deg);
-      opacity: 0.88;
+      transform: translateY(16px);
+      opacity: 1;
       z-index: 2;
+      box-shadow: 0 20px 45px rgba(15, 23, 42, 0.18);
     }
 
     /* Feature Grid Section */
@@ -2250,7 +2251,85 @@
     .hero-band .eyebrow {
       background: rgba(245, 158, 11, .12);
       color: #FCD34D;
-      border: 1px solid rgba(245, 158, 11, .35)
+      border: 1px solid rgba(245, 158, 11, .35);
+      font-size: 11.5px;
+      letter-spacing: 0.04em;
+      text-transform: none;
+      padding: 6px 14px;
+      line-height: 1.35;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      max-width: 100%;
+    }
+
+    .pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #F59E0B;
+      box-shadow: 0 0 8px #F59E0B;
+      flex: none;
+    }
+
+    .hero-proof-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 10px;
+      margin-top: 24px;
+    }
+
+    .proof-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #CBD5E1;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      padding: 5px 11px;
+      border-radius: 8px;
+    }
+
+    .proof-chip svg {
+      color: #10B981;
+      flex: none;
+    }
+
+    /* Before vs With Nivanta Visual Contrast in Problem Cards */
+    .card-contrast-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px dashed var(--line);
+    }
+
+    .contrast-tag {
+      font-size: 11.5px;
+      font-weight: 750;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      line-height: 1.35;
+    }
+
+    .contrast-tag.bad {
+      color: #DC2626;
+      background: #FEF2F2;
+      padding: 4px 8px;
+      border-radius: 6px;
+      border-left: 2px solid #DC2626;
+    }
+
+    .contrast-tag.good {
+      color: #059669;
+      background: #ECFDF5;
+      padding: 4px 8px;
+      border-radius: 6px;
+      border-left: 2px solid #059669;
     }
 
     .hero-band h1 {
@@ -2684,14 +2763,67 @@
       }
 
       .hero-proof {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 8px;
+        display: none !important;
+      }
+
+      .hero-proof-chips {
+        gap: 6px !important;
         margin-top: 16px !important;
       }
 
-      .proof-item {
-        font-size: 12.5px;
+      .proof-chip {
+        font-size: 11px !important;
+        padding: 4px 8px !important;
+      }
+
+      .feature-intro {
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        gap: 16px !important;
+      }
+
+      .feature-intro .btn {
+        width: 100% !important;
+        justify-content: center !important;
+      }
+
+      .sim-status-pill {
+        white-space: normal !important;
+        font-size: 11.5px !important;
+        line-height: 1.35 !important;
+      }
+
+      .calc-cta {
+        padding: 12px 14px !important;
+        font-size: 13.5px !important;
+        line-height: 1.35 !important;
+        text-align: center !important;
+        white-space: normal !important;
+      }
+
+      .calc-total {
+        padding: 18px 16px !important;
+      }
+
+      .role-tabs {
+        display: flex !important;
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch !important;
+        scrollbar-width: none !important;
+        gap: 4px !important;
+        padding: 4px !important;
+        border-radius: 14px !important;
+        width: 100% !important;
+      }
+
+      .role-tab {
+        flex: 1 !important;
+        min-width: 0 !important;
+        text-align: center !important;
+        padding: 8px 6px !important;
+        font-size: 11.5px !important;
+        font-weight: 750 !important;
+        white-space: nowrap !important;
       }
     }
 
@@ -3089,14 +3221,12 @@
       <div class="wrap hero">
         <div>
           <div class="eyebrow">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
-              <circle cx="12" cy="12" r="10" />
-            </svg>
-            Built for Multi-Property PG Owners Across Delhi NCR
+            <span class="pulse-dot"></span>
+            Built for Multi-Property PG Owners · Delhi NCR
           </div>
-          <h1>Run your PG portfolio<br>on autopilot.<br><em>Even when you are miles away.</em></h1>
+          <h1>Run all your PG properties<br>on autopilot.<br><em>Even when you are miles away.</em></h1>
           <p class="hero-copy">Photo-verified sub-meter billing, direct UPI rent collections, and automated WhatsApp
-            receipts. Complete operational control over your properties without being glued to the reception desk.</p>
+            receipts. Complete control over your rooms, beds, and cash flow without being glued to the reception desk.</p>
           <div class="hero-actions">
             <button class="btn primary" onclick="document.querySelector('#roles').scrollIntoView({behavior:'smooth'})">
               Explore Interactive Workspace
@@ -3106,10 +3236,23 @@
             </button>
             <button class="btn light" onclick="openLead()">Book Live Walkthrough</button>
           </div>
-          <div class="hero-proof">
-            <span class="proof-dot"></span>
-            Direct P2P UPI (0% Commission) · Timestamped Sub-Meter Proof · Caretaker Mode in Pure Hindi · WhatsApp
-            Delivery
+          <div class="hero-proof-chips">
+            <span class="proof-chip">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+              0% UPI Gateway Cut
+            </span>
+            <span class="proof-chip">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+              Camera Sub-Meter Proof
+            </span>
+            <span class="proof-chip">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+              Pure Hindi Staff App
+            </span>
+            <span class="proof-chip">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+              WhatsApp Delivery
+            </span>
           </div>
         </div>
 
@@ -3232,6 +3375,10 @@
             <h3>Unverified UPI Screenshots</h3>
             <p>Fourteen cropped images flooding your chats with "rent sent". Cross-referencing references against bank
               statements burns hours every week.</p>
+            <div class="card-contrast-row">
+              <span class="contrast-tag bad">❌ Before: Fake cropped screenshots on WhatsApp</span>
+              <span class="contrast-tag good">✓ Nivanta: 12-digit UTR auto-matched to bank credit</span>
+            </div>
           </div>
           <div class="problem-card">
             <div class="icon-box">
@@ -3242,6 +3389,10 @@
             <h3>Sub-Meter Discrepancies</h3>
             <p>Caretakers scribble dial readings into paper notebooks. Without timestamped camera evidence, tenants
               dispute high AC bills and delay payment.</p>
+            <div class="card-contrast-row">
+              <span class="contrast-tag bad">❌ Before: Paper registers & roommate AC disputes</span>
+              <span class="contrast-tag good">✓ Nivanta: Timestamped camera photo & auto 50-50 split</span>
+            </div>
           </div>
           <div class="problem-card">
             <div class="icon-box">
@@ -3253,6 +3404,10 @@
             <h3>Caretaker Cash Custody</h3>
             <p>Local plumbing repairs, grocery supplies, and cash collections logged on loose paper chits that get lost
               or miscalculated.</p>
+            <div class="card-contrast-row">
+              <span class="contrast-tag bad">❌ Before: Loose chits and disputed petty cash</span>
+              <span class="contrast-tag good">✓ Nivanta: 2-tap Hindi voucher & photo receipt custody</span>
+            </div>
           </div>
           <div class="problem-card">
             <div class="icon-box">
@@ -3266,6 +3421,10 @@
             <h3>Move-Out Deposit Friction</h3>
             <p>Residents pack up on a Sunday morning demanding an immediate deposit refund, while unbilled electricity
               units and deductions remain uncalculated.</p>
+            <div class="card-contrast-row">
+              <span class="contrast-tag bad">❌ Before: Sunday checkout fights over unpaid bills</span>
+              <span class="contrast-tag good">✓ Nivanta: 1-click WhatsApp refund breakdown</span>
+            </div>
           </div>
         </div>
       </div>
@@ -3284,12 +3443,9 @@
 
         <div style="text-align: center;">
           <div class="role-tabs" role="tablist">
-            <button class="role-tab active" data-role="owner" onclick="setRole('owner')" role="tab">01 · Owner Control
-              Tower</button>
-            <button class="role-tab" data-role="caretaker" onclick="setRole('caretaker')" role="tab">02 · Caretaker
-              Workspace</button>
-            <button class="role-tab" data-role="tenant" onclick="setRole('tenant')" role="tab">03 · Tenant
-              Transparency</button>
+            <button class="role-tab active" data-role="owner" onclick="setRole('owner')" role="tab">🏢 Owner</button>
+            <button class="role-tab" data-role="caretaker" onclick="setRole('caretaker')" role="tab">👨‍💼 Caretaker</button>
+            <button class="role-tab" data-role="tenant" onclick="setRole('tenant')" role="tab">📱 Resident</button>
           </div>
         </div>
 
@@ -3478,11 +3634,11 @@
 
         </div>
 
-        <!-- Enterprise Portfolio Capabilities Matrix -->
+        <!-- Enterprise Multi-PG Capabilities Matrix -->
         <div class="features-matrix-wrapper">
           <div class="features-matrix-header">
-            <h3>Enterprise Portfolio Capabilities</h3>
-            <p>Built-in operational modules that keep 50 to 300+ bed portfolios running smoothly.</p>
+            <h3>Enterprise Multi-PG Capabilities</h3>
+            <p>Built-in operational modules that keep 50 to 300+ beds running smoothly.</p>
           </div>
 
           <div class="features-matrix-grid">
@@ -3785,7 +3941,7 @@
                 </svg>
               </div>
               <div>
-                <b>Owner: Portfolio-Wide Control Tower</b>
+                <b>Owner: Multi-Property Control Tower</b>
                 <p>Compare occupancy, cash flow, pending dues and maintenance tickets across all Delhi NCR properties in
                   real time.</p>
               </div>
@@ -4180,7 +4336,7 @@
         desc: 'Know what is happening across every property from one screen.',
         body: 'Review business metrics at a glance, set rent rules, inspect caretaker cash balances, and approve pending payments without getting bogged down in daily manual firefighting.',
         bullets: [
-          'Multi-property portfolio overview across Gurugram & Noida',
+          'Multi-property overview across Gurugram & Noida',
           'One-tap UPI UTR payment acknowledgement & receipt generation',
           'Real-time caretaker cash custody tracking & expense audit',
           'Automated sub-meter bill approvals with photo evidence'
@@ -4203,7 +4359,7 @@
       </div>
       <div class="screen-scroll">
         <div class="greeting">Good morning, Ramesh Ji</div>
-        <div class="screen-title">Delhi NCR Portfolio</div>
+        <div class="screen-title">All 5 PG Properties</div>
         <div class="mini-property">
           All 5 Properties <span>186 Beds · 87% Occ</span>
         </div>
@@ -4224,9 +4380,9 @@
             <span style="color:#dc2626; font-size:7.5px; font-weight:750;">14 Pending</span>
           </div>
           <div class="mini-stat">
-            <small>Open Tickets</small>
-            <strong>03</strong>
-            <span style="color:#d97706; font-size:7.5px; font-weight:750;">1 Urgent (AC)</span>
+            <small>Vacant Beds</small>
+            <strong style="color:#0284c7;">24 Empty</strong>
+            <span style="color:#16a34a; font-size:7.5px; font-weight:750;">Ready to Fill</span>
           </div>
         </div>
 
