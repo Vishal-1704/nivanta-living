@@ -1,14 +1,22 @@
-# Dependencies
-reel1_video/node_modules/
-reel1_video/build/
-reel1_video/.remotion/
+# Environment & developer admin secrets (NEVER commit)
+.env
+.env.*
+!.env.example
+tools/*.py
+app/whitelabel/build/
+ref-apk/
+*.apk
+.idea/
 
-# Video production & internal assets (kept safe locally on D: drive)
-audio/
-reel1_video/
-out/
+# Video production, internal assets & legacy scripts (kept safe locally)
+marketing/reels/reel1_video/
+marketing/reels/audio/
+marketing/reels/out/
+marketing/tools/*.py
+archive/
 *.mp3
 *.wav
+*.mp4
 *.py
 *.pyc
 __pycache__/
@@ -19,3 +27,12 @@ edge_err*.txt
 *.png
 *.jpg
 index_*.html
+
+# Flutter (app/)
+app/.dart_tool/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+app/.packages
+app/build/
+app/**/.gradle/
+app/**/GeneratedPluginRegistrant.*

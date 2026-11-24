@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>slide_02_rent_upi</title>
+  <style>
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  src: url('file:///d:/pg/marketing/instagram/fonts/PlusJakartaSans-Variable.ttf') format('truetype');
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: block;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  width: 1080px;
+  height: 1350px;
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  position: relative;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+  font-optical-sizing: auto;
+}
+
+.slide {
+  width: 1080px;
+  height: 1350px;
+  padding: 96px 108px 88px 108px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+/* Cover keeps extra horizontal/vertical safe area (120px+) for Instagram 3-column grid crop */
+.slide-cover {
+  background: #0B1220;
+  color: #FFFFFF;
+  padding: 124px 124px 112px 124px;
+}
+
+.slide-light {
+  background: #FFFFFF;
+  color: #0B1220;
+}
+
+.top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.eyebrow {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.eyebrow-dark {
+  color: #818CF8;
+}
+
+.eyebrow-light {
+  color: #4F46E5;
+}
+
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.brand-mark span {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+/* Main Content Area */
+.main-cover {
+  display: flex;
+  flex-direction: column;
+  gap: 38px;
+  margin-top: -18px;
+}
+
+.cover-accent-rule {
+  width: 68px;
+  height: 6px;
+  background: #4F46E5;
+  border-radius: 3px;
+}
+
+.cover-h1 {
+  font-size: 94px;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+  color: #FFFFFF;
+}
+
+.cover-h1 .accent {
+  color: #818CF8;
+}
+
+.cover-sub {
+  font-size: 36px;
+  font-weight: 500;
+  line-height: 1.42;
+  color: #CBD5E1;
+  max-width: 760px;
+}
+
+.cover-sub strong {
+  color: #FFFFFF;
+  font-weight: 700;
+}
+
+/* Light Slide Body */
+.main-light {
+  display: flex;
+  flex-direction: column;
+  gap: 44px;
+  margin-top: -20px;
+}
+
+.num-label {
+  font-size: 24px;
+  font-weight: 800;
+  color: #4F46E5;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 18px;
+}
+
+.light-h2 {
+  font-size: 68px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  color: #0B1220;
+}
+
+.problem-text {
+  font-size: 36px;
+  font-weight: 500;
+  line-height: 1.48;
+  color: #475569;
+  max-width: 820px;
+}
+
+.divider {
+  width: 100%;
+  height: 2px;
+  background: #E2E8F0;
+}
+
+.fix-block {
+  border-left: 5px solid #4F46E5;
+  padding-left: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.fix-tag {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #4F46E5;
+}
+
+.fix-text {
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1.38;
+  color: #0B1220;
+  letter-spacing: -0.015em;
+}
+
+/* Slide 6 CTA Band */
+.cta-band {
+  background: #0B1220;
+  color: #FFFFFF;
+  padding: 44px 48px;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.cta-kicker {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #818CF8;
+}
+
+.cta-headline {
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1.16;
+  letter-spacing: -0.03em;
+  color: #FFFFFF;
+}
+
+.cta-action {
+  font-size: 30px;
+  font-weight: 500;
+  line-height: 1.42;
+  color: #CBD5E1;
+}
+
+.cta-action strong {
+  color: #FFFFFF;
+  font-weight: 800;
+  border-bottom: 3px solid #4F46E5;
+  padding-bottom: 2px;
+}
+
+/* Footer */
+.footer-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 28px;
+}
+
+.footer-dark {
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.footer-light {
+  border-top: 1px solid #E2E8F0;
+}
+
+.handle-text {
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.handle-dark {
+  color: #94A3B8;
+}
+
+.handle-light {
+  color: #64748B;
+}
+
+.page-counter {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.counter-dark {
+  color: #FFFFFF;
+}
+
+.counter-light {
+  color: #0B1220;
+}
+
+.swipe-cue {
+  color: #818CF8;
+  margin-right: 18px;
+  font-weight: 700;
+}
+</style>
+</head>
+<body>
+  
+        <div class="slide slide-light">
+          <div class="top-bar">
+            <div class="eyebrow eyebrow-light">Rent &amp; UPI Collection</div>
+            
+    <div class="brand-mark">
+      <svg width="34" height="34" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect width="32" height="32" rx="8" fill="#4F46E5"/>
+        <path d="M9.5 22.5V9.5L22.5 22.5V9.5" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span style="color: #0B1220;">nivanta</span>
+    </div>
+    
+          </div>
+
+          <div class="main-light">
+            <div>
+              <div class="num-label">Leak 01</div>
+              <h2 class="light-h2">Unmatched UPI screenshots.</h2>
+            </div>
+            <p class="problem-text">37 cropped GPay photos on WhatsApp with no room numbers. You spend Sunday night matching bank statements line by line.</p>
+            <div class="divider"></div>
+            <div class="fix-block">
+              <div class="fix-tag">The Fix</div>
+              <div class="fix-text">Direct Owner UPI QR. Every payment auto-tagged to room, bed &amp; ledger.</div>
+            </div>
+          </div>
+
+          <div class="footer-bar footer-light">
+            <div class="handle-text handle-light">@nivantaliving</div>
+            <div class="page-counter counter-light">2 / 6</div>
+          </div>
+        </div>
+        
+</body>
+</html>

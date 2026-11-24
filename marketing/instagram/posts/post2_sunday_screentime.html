@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800;900&display=swap');
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1080px;
+    height: 1350px;
+    overflow: hidden;
+    background: #F4F1EA;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    color: #18181B;
+  }
+  .canvas {
+    position: relative;
+    width: 1080px;
+    height: 1350px;
+    padding: 84px 86px 76px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background-color: #F4F1EA;
+    background-image:
+      linear-gradient(rgba(24,24,27,0.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(24,24,27,0.045) 1px, transparent 1px);
+    background-size: 48px 48px;
+  }
+  .eyebrow {
+    text-align: center;
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: 0.18em;
+    color: #71717A;
+    text-transform: uppercase;
+  }
+  .widget {
+    background: #FFFFFF;
+    border: 2px solid #E2DDD3;
+    border-radius: 36px;
+    padding: 46px 48px 42px;
+    box-shadow: 0 32px 80px rgba(24, 24, 27, 0.08);
+  }
+  .widget-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    padding-bottom: 28px;
+    border-bottom: 1.5px solid #ECE8DF;
+  }
+  .label {
+    font-size: 17px;
+    font-weight: 800;
+    color: #71717A;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .big-time {
+    font-size: 64px;
+    font-weight: 900;
+    letter-spacing: -0.04em;
+    color: #18181B;
+    line-height: 1.05;
+    margin-top: 6px;
+  }
+  .pill {
+    background: #FEF2F2;
+    color: #B91C1C;
+    border: 1.5px solid #FECACA;
+    font-size: 17px;
+    font-weight: 800;
+    padding: 10px 18px;
+    border-radius: 14px;
+  }
+  .stacked-bar {
+    display: flex;
+    height: 28px;
+    border-radius: 14px;
+    overflow: hidden;
+    gap: 5px;
+    margin: 30px 0 36px;
+  }
+  .seg-1 { width: 59%; background: #DC2626; border-radius: 10px 4px 4px 10px; }
+  .seg-2 { width: 34%; background: #D97706; border-radius: 4px; }
+  .seg-3 { width: 7%; background: #059669; border-radius: 4px 10px 10px 4px; }
+  .rows {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 24px;
+    background: #FAF8F4;
+    border: 1.5px solid #ECE8DF;
+    border-radius: 22px;
+  }
+  .row-left {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+  .dot {
+    width: 18px;
+    height: 18px;
+    border-radius: 6px;
+    flex-shrink: 0;
+  }
+  .row-title {
+    font-size: 24px;
+    font-weight: 800;
+    color: #18181B;
+  }
+  .row-sub {
+    font-size: 16px;
+    font-weight: 600;
+    color: #71717A;
+    margin-top: 3px;
+  }
+  .row-time {
+    font-size: 28px;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+  }
+  .peace-bar {
+    margin-top: 28px;
+    background: #18181B;
+    color: #FAF8F5;
+    border-radius: 20px;
+    padding: 20px 26px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .peace-label { font-size: 18px; font-weight: 700; color: #A1A1AA; }
+  .peace-val { font-size: 24px; font-weight: 900; color: #F87171; }
+  .punchline {
+    text-align: center;
+  }
+  .punchline h1 {
+    font-size: 54px;
+    font-weight: 900;
+    line-height: 1.14;
+    letter-spacing: -0.03em;
+    color: #18181B;
+  }
+  .punchline h1 span {
+    color: #065F46;
+  }
+  .footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-top: 1.5px solid #DFDAD0;
+    padding-top: 24px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .brand-mark {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: #065F46;
+    color: #FFFFFF;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 900;
+    font-size: 20px;
+  }
+  .brand-name {
+    font-size: 24px;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    color: #18181B;
+  }
+  .handle {
+    font-size: 19px;
+    font-weight: 700;
+    color: #71717A;
+  }
+</style>
+</head>
+<body>
+  <div class="canvas">
+    <div class="eyebrow">Screen Time · PG Owner Edition</div>
+
+    <div class="widget">
+      <div class="widget-top">
+        <div>
+          <div class="label">Sunday Activity</div>
+          <div class="big-time">6h 12m</div>
+        </div>
+        <div class="pill">Audit Mode Active</div>
+      </div>
+
+      <div class="stacked-bar">
+        <div class="seg-1"></div>
+        <div class="seg-2"></div>
+        <div class="seg-3"></div>
+      </div>
+
+      <div class="rows">
+        <div class="row">
+          <div class="row-left">
+            <div class="dot" style="background:#DC2626;"></div>
+            <div>
+              <div class="row-title">Matching UPI Screenshots</div>
+              <div class="row-sub">14 chats · checking bank passbook</div>
+            </div>
+          </div>
+          <div class="row-time" style="color:#B91C1C;">3h 40m</div>
+        </div>
+
+        <div class="row">
+          <div class="row-left">
+            <div class="dot" style="background:#D97706;"></div>
+            <div>
+              <div class="row-title">Sub-Meter Calculator</div>
+              <div class="row-sub">Dividing room AC bills manually</div>
+            </div>
+          </div>
+          <div class="row-time" style="color:#B45309;">2h 05m</div>
+        </div>
+
+        <div class="row">
+          <div class="row-left">
+            <div class="dot" style="background:#059669;"></div>
+            <div>
+              <div class="row-title">Actually Drinking Chai</div>
+              <div class="row-sub">Interrupted twice by rent calls</div>
+            </div>
+          </div>
+          <div class="row-time" style="color:#065F46;">27m</div>
+        </div>
+      </div>
+
+      <div class="peace-bar">
+        <span class="peace-label">Weekend Peace of Mind Remaining</span>
+        <span class="peace-val">0%</span>
+      </div>
+    </div>
+
+    <div class="punchline">
+      <h1>Sunday shouldn't feel<br/><span>like audit day.</span></h1>
+    </div>
+
+    <div class="footer">
+      <div class="brand">
+        <div class="brand-mark">N</div>
+        <div class="brand-name">nivanta.</div>
+      </div>
+      <div class="handle">@nivantaliving</div>
+    </div>
+  </div>
+</body>
+</html>

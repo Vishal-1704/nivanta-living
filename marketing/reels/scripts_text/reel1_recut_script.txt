@@ -1,0 +1,10 @@
+3 PG hain? Teenon ka hisaab ek jagah?
+Rent ke liye ek ko phone. Bijli ke liye doosre ko.
+Caretaker galat nahi. Hisaab bikhra hua hai.
+Nivanta: teenon PG, ek owner dashboard.
+Meter photo ke saath. 140 unit, 1,400 rupaye.
+Do tenants, 700 rupaye each.
+Tenant ne pay kiya? Reported. Aap confirm karo, tab Received.
+Cash liya, kharch hua, handover hua, baaki kitna? Sab record.
+Ye demo hai, sample data.
+3 PG ka walkthrough chahiye? Comment DEMO.

@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Delhi NCR PG Reality · 02</title>
+  <style>
+    
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap');
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  width: 1080px;
+  height: 1350px;
+  background-color: #041611;
+  background-image: 
+    radial-gradient(circle at 50% 15%, #0B3B2F 0%, #041712 65%, #020D0A 100%),
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 100% 100%, 48px 48px, 48px 48px;
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  color: #FFFFFF;
+  position: relative;
+  overflow: hidden;
+  padding: 72px 72px 64px 72px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+/* Subtle Ambient Glow */
+.ambient-glow {
+  position: absolute;
+  top: -150px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 700px;
+  height: 450px;
+  background: radial-gradient(circle, rgba(16, 185, 129, 0.15) 0%, transparent 70%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Header Badge & Title */
+.header-wrapper {
+  position: relative;
+  z-index: 1;
+}
+
+.pill-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  border-radius: 999px;
+  padding: 8px 18px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #34D399;
+  margin-bottom: 20px;
+}
+
+.pill-dot {
+  width: 7px;
+  height: 7px;
+  background-color: #34D399;
+  border-radius: 50%;
+  box-shadow: 0 0 10px #34D399;
+}
+
+.main-headline {
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  color: #FFFFFF;
+  max-width: 900px;
+}
+
+.main-headline span {
+  color: #34D399;
+}
+
+/* Central Card */
+.content-card {
+  position: relative;
+  z-index: 1;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1.5px solid rgba(255, 255, 255, 0.1);
+  border-radius: 28px;
+  padding: 36px 40px;
+  backdrop-filter: blur(16px);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Punchline Callout */
+.punchline-card {
+  position: relative;
+  z-index: 1;
+  background: linear-gradient(135deg, rgba(6, 95, 70, 0.4) 0%, rgba(4, 22, 17, 0.6) 100%);
+  border: 1px solid rgba(52, 211, 153, 0.3);
+  border-radius: 20px;
+  padding: 22px 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.punchline-text h3 {
+  font-size: 24px;
+  font-weight: 800;
+  color: #FFFFFF;
+  letter-spacing: -0.02em;
+  margin-bottom: 4px;
+}
+
+.punchline-text p {
+  font-size: 15px;
+  font-weight: 500;
+  color: #A7F3D0;
+}
+
+.punchline-action {
+  background: #34D399;
+  color: #022C22;
+  font-weight: 800;
+  font-size: 14px;
+  padding: 10px 20px;
+  border-radius: 12px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+/* Bottom Brand Bar (Strictly Unified Across All 5 Posts) */
+.brand-footer {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  padding-top: 24px;
+}
+
+.brand-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.brand-logo-icon {
+  width: 44px;
+  height: 44px;
+  background: linear-gradient(135deg, #10B981 0%, #059669 100%);
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 16px rgba(16, 185, 129, 0.3);
+}
+
+.brand-logo-icon svg {
+  width: 24px;
+  height: 24px;
+  fill: #FFFFFF;
+}
+
+.brand-meta h4 {
+  font-size: 18px;
+  font-weight: 800;
+  color: #FFFFFF;
+  letter-spacing: -0.02em;
+}
+
+.brand-meta p {
+  font-size: 13px;
+  font-weight: 500;
+  color: #94A3B8;
+}
+
+.brand-right {
+  text-align: right;
+}
+
+.brand-handle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #FFFFFF;
+  letter-spacing: -0.01em;
+  margin-bottom: 4px;
+}
+
+.brand-handle span {
+  color: #34D399;
+}
+
+.brand-geo {
+  font-size: 12px;
+  color: #64748B;
+  font-weight: 600;
+}
+
+  </style>
+</head>
+<body>
+  <div class="ambient-glow"></div>
+
+  <!-- Header -->
+  <div class="header-wrapper">
+    <div class="pill-badge">
+      <div class="pill-dot"></div>
+      Delhi NCR PG Reality · 02
+    </div>
+    <h1 class="main-headline">Top 4 Things That <span>Vanish Into Thin Air</span> in Delhi NCR</h1>
+  </div>
+
+  <!-- Central Card -->
+  <div class="content-card">
+    
+          <div style="display: flex; flex-direction: column; gap: 14px;">
+            <!-- Item 1 -->
+            <div style="display: flex; align-items: flex-start; gap: 18px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 16px; padding: 18px 22px;">
+              <span style="font-family: 'JetBrains Mono', monospace; font-size: 22px; font-weight: 800; color: #34D399;">01</span>
+              <div>
+                <h4 style="font-size: 18px; font-weight: 800; color: #FFFFFF; margin-bottom: 4px;">Room 302's TV Remote</h4>
+                <p style="font-size: 14px; color: #94A3B8;">Missing since August. Both roommates swear they only watch Netflix on laptops.</p>
+              </div>
+            </div>
+
+            <!-- Item 2 -->
+            <div style="display: flex; align-items: flex-start; gap: 18px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 16px; padding: 18px 22px;">
+              <span style="font-family: 'JetBrains Mono', monospace; font-size: 22px; font-weight: 800; color: #34D399;">02</span>
+              <div>
+                <h4 style="font-size: 18px; font-weight: 800; color: #FFFFFF; margin-bottom: 4px;">The Plumber's ₹450 Kacchi Parchi</h4>
+                <p style="font-size: 14px; color: #94A3B8;">Caretaker swears on everything it was in his front kurta pocket 10 minutes ago.</p>
+              </div>
+            </div>
+
+            <!-- Item 3 -->
+            <div style="display: flex; align-items: flex-start; gap: 18px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 16px; padding: 18px 22px;">
+              <span style="font-family: 'JetBrains Mono', monospace; font-size: 22px; font-weight: 800; color: #34D399;">03</span>
+              <div>
+                <h4 style="font-size: 18px; font-weight: 800; color: #FFFFFF; margin-bottom: 4px;">The Tenant Who Said:</h4>
+                <p style="font-size: 14px; color: #F87171; font-weight: 600;">"Bhaiya kal subah 9:30 baje pakka account check kar lena."</p>
+              </div>
+            </div>
+
+            <!-- Item 4 -->
+            <div style="display: flex; align-items: flex-start; gap: 18px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 16px; padding: 18px 22px;">
+              <span style="font-family: 'JetBrains Mono', monospace; font-size: 22px; font-weight: 800; color: #34D399;">04</span>
+              <div>
+                <h4 style="font-size: 18px; font-weight: 800; color: #FFFFFF; margin-bottom: 4px;">Those 340 "Mystery" Electricity Units</h4>
+                <p style="font-size: 14px; color: #94A3B8;">When all 3 roommates claim they spent 14 hours a day at their Cyber City office.</p>
+              </div>
+            </div>
+          </div>
+        
+  </div>
+
+  <!-- Punchline Action -->
+  <div class="punchline-card">
+    <div class="punchline-text">
+      <h3>Stop running your PG on mysteries.</h3>
+      <p>Sub-meter photo proof & verified digital ledgers in 1 app.</p>
+    </div>
+    <div class="punchline-action">Get Clean Ledgers</div>
+  </div>
+
+  <!-- Unified Footer -->
+  <div class="brand-footer">
+    <div class="brand-left">
+      <div class="brand-logo-icon">
+        <svg viewBox="0 0 24 24"><path d="M4 4h4.5l7.5 11.5V4H20v16h-4.5L8 8.5V20H4V4z"/></svg>
+      </div>
+      <div class="brand-meta">
+        <h4>Nivanta</h4>
+        <p>Built for PG & Co-Living Owners</p>
+      </div>
+    </div>
+    <div class="brand-right">
+      <div class="brand-handle">@<span>nivantaliving</span></div>
+      <div class="brand-geo">Gurugram · Noida · South Delhi</div>
+    </div>
+  </div>
+</body>
+</html>
