@@ -44,9 +44,12 @@ class BrandAppBar extends StatelessWidget implements PreferredSizeWidget {
     return SafeArea(
       bottom: false,
       child: Container(
-        height: 64,
+        height: 60,
         padding: const EdgeInsets.symmetric(horizontal: 14),
-        color: AppTheme.stoneCanvas,
+        decoration: const BoxDecoration(
+          color: AppTheme.daylightCanvas,
+          border: Border(bottom: BorderSide(color: AppTheme.surfaceBorder)),
+        ),
         child: Row(
           children: [
             // Brand Badge + Title
@@ -54,14 +57,13 @@ class BrandAppBar extends StatelessWidget implements PreferredSizeWidget {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: AppTheme.obsidian,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: ctrl.brand.primaryColor, width: 1.5),
+                color: ctrl.brand.primaryColor,
+                borderRadius: BorderRadius.circular(10),
               ),
               alignment: Alignment.center,
               child: Text(
                 ctrl.brand.appName.isNotEmpty ? ctrl.brand.appName[0].toUpperCase() : 'N',
-                style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.white, fontSize: 15),
+                style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.white, fontSize: 15),
               ),
             ),
             const SizedBox(width: 10),
@@ -75,45 +77,45 @@ class BrandAppBar extends StatelessWidget implements PreferredSizeWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 15,
-                      fontWeight: FontWeight.w900,
-                      color: AppTheme.ink,
-                      letterSpacing: -0.3,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textPrimary,
+                      letterSpacing: -0.2,
                     ),
                   ),
                   Text(
                     subtitle,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11, color: AppTheme.muted, fontWeight: FontWeight.w600),
+                    style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary, fontWeight: FontWeight.w400),
                   ),
                 ],
               ),
             ),
-            // One UI 9.5 "Now Bar" Live Pill
+            // Live Status Pill
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
               decoration: BoxDecoration(
-                color: AppTheme.obsidian,
+                color: Colors.white,
                 borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+                border: Border.all(color: AppTheme.surfaceBorder),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Container(
-                    width: 7,
-                    height: 7,
+                    width: 6,
+                    height: 6,
                     decoration: BoxDecoration(
                       color: ctrl.brand.primaryColor,
                       shape: BoxShape.circle,
                     ),
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 5),
                   Text(
                     _nowBarText(),
                     style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
+                      color: AppTheme.textPrimary,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
                       fontFeatures: [FontFeature.tabularFigures()],
                     ),
                   ),
@@ -130,11 +132,11 @@ class BrandAppBar extends StatelessWidget implements PreferredSizeWidget {
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: AppTheme.warmBorder),
+                  border: Border.all(color: AppTheme.surfaceBorder),
                 ),
                 child: Text(
                   ctrl.lang == AppLang.en ? 'हिंदी' : 'EN',
-                  style: const TextStyle(color: AppTheme.ink, fontWeight: FontWeight.w800, fontSize: 11),
+                  style: const TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w600, fontSize: 11),
                 ),
               ),
             ),
@@ -142,13 +144,7 @@ class BrandAppBar extends StatelessWidget implements PreferredSizeWidget {
               visualDensity: VisualDensity.compact,
               tooltip: ctrl.t('refresh'),
               onPressed: ctrl.loading ? null : ctrl.loadWorkspace,
-              icon: const Icon(Icons.refresh_rounded, size: 19, color: AppTheme.ink),
-            ),
-            IconButton(
-              visualDensity: VisualDensity.compact,
-              tooltip: ctrl.t('logout'),
-              onPressed: ctrl.signOut,
-              icon: const Icon(Icons.logout_rounded, size: 19, color: AppTheme.ink),
+              icon: const Icon(Icons.refresh_rounded, size: 19, color: AppTheme.textPrimary),
             ),
           ],
         ),

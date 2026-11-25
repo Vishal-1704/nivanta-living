@@ -132,11 +132,11 @@ class TenantHomeScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Top Half: Brushed Obsidian Metal Boarding Header
+                // Top Half: Daylight Enterprise Boarding Header
                 Container(
-                  padding: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.all(18),
                   decoration: AppTheme.obsidianMetalCard(ctrl.brand.primaryColor).copyWith(
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -144,22 +144,27 @@ class TenantHomeScreen extends StatelessWidget {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            ten != null
-                                ? '${ctrl.propertyName(ten.propertyId).toUpperCase()} · ${ten.billingCycle == "first_to_first" ? "1ST–1ST" : "JOIN CYCLE"}'
-                                : ctrl.brand.appName.toUpperCase(),
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.65),
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.7,
+                          Flexible(
+                            child: Text(
+                              ten != null
+                                  ? '${ctrl.propertyName(ten.propertyId).toUpperCase()} · ${ten.billingCycle == "first_to_first" ? "1ST–1ST" : "JOIN CYCLE"}'
+                                  : ctrl.brand.appName.toUpperCase(),
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: AppTheme.textSecondary,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 0.5,
+                              ),
                             ),
                           ),
-                          if (ten != null)
+                          if (ten != null) ...[
+                            const SizedBox(width: 8),
                             StatusPill(
                               text: 'DEPOSIT ${inrFormat.format(ten.securityDeposit)} SAFE',
-                              color: const Color(0xFF34D399),
+                              color: AppTheme.success,
                             ),
+                          ],
                         ],
                       ),
                       const SizedBox(height: 14),
@@ -167,44 +172,50 @@ class TenantHomeScreen extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                ten?.tenantName ?? ctrl.userFullName,
-                                style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w700),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                ten != null ? ctrl.bedLabelById(ten.bedId) : 'RESIDENT PASS',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: -0.5,
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  ten?.tenantName ?? ctrl.userFullName,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12, fontWeight: FontWeight.w500),
                                 ),
-                              ),
-                            ],
+                                const SizedBox(height: 2),
+                                Text(
+                                  ten != null ? ctrl.bedLabelById(ten.bedId) : 'RESIDENT PASS',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: AppTheme.textPrimary,
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: -0.4,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                          if (latestInv != null)
+                          if (latestInv != null) ...[
+                            const SizedBox(width: 10),
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
                                 Text(
                                   '${latestInv.billingMonth} Due',
-                                  style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700),
+                                  style: const TextStyle(color: AppTheme.textSecondary, fontSize: 11, fontWeight: FontWeight.w500),
                                 ),
                                 Text(
                                   inrFormat.format(latestInv.balanceDue),
                                   style: TextStyle(
-                                    color: latestInv.status == 'paid' ? const Color(0xFF34D399) : ctrl.brand.primaryColor,
-                                    fontSize: 24,
-                                    fontWeight: FontWeight.w900,
+                                    color: latestInv.status == 'paid' ? AppTheme.success : ctrl.brand.primaryColor,
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w700,
                                     fontFeatures: const [FontFeature.tabularFigures()],
                                   ),
                                 ),
                               ],
                             ),
+                          ],
                         ],
                       ),
                     ],

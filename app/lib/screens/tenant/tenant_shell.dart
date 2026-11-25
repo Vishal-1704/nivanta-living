@@ -30,18 +30,30 @@ class _TenantShellState extends State<TenantShell> {
     return Scaffold(
       appBar: BrandAppBar(ctrl: c, subtitle: c.t('tab_stay')),
       body: c.loading ? const Center(child: CircularProgressIndicator()) : pages[_index],
-      bottomNavigationBar: SpatialFloatingDock(
-        currentIndex: _index,
-        onSelect: (i) => setState(() => _index = i),
-        accentColor: c.brand.primaryColor,
-        orbIcon: Icons.qr_code_2_rounded,
-        orbTooltip: c.t('pay_upi_utr'),
-        onOrbTap: () => setState(() => _index = 0),
-        items: [
-          (icon: Icons.confirmation_number_rounded, label: c.t('tab_stay')),
-          (icon: Icons.receipt_long_rounded, label: c.t('tab_bills')),
-          (icon: Icons.build_circle_outlined, label: c.t('tab_complaints')),
-          (icon: Icons.folder_shared_rounded, label: c.t('tab_more')),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _index,
+        onDestinationSelected: (i) => setState(() => _index = i),
+        destinations: [
+          NavigationDestination(
+            icon: const Icon(Icons.home_outlined),
+            selectedIcon: const Icon(Icons.home_rounded),
+            label: c.t('tab_stay'),
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.receipt_long_outlined),
+            selectedIcon: const Icon(Icons.receipt_long_rounded),
+            label: c.t('tab_bills'),
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.build_circle_outlined),
+            selectedIcon: const Icon(Icons.build_circle_rounded),
+            label: c.t('tab_complaints'),
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.folder_shared_outlined),
+            selectedIcon: const Icon(Icons.folder_shared_rounded),
+            label: c.t('tab_more'),
+          ),
         ],
       ),
     );

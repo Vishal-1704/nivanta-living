@@ -67,18 +67,30 @@ class _CaretakerShellState extends State<CaretakerShell> {
             : null,
       ),
       body: c.loading ? const Center(child: CircularProgressIndicator()) : pages[_index],
-      bottomNavigationBar: SpatialFloatingDock(
-        currentIndex: _index,
-        onSelect: (i) => setState(() => _index = i),
-        accentColor: c.brand.primaryColor,
-        orbIcon: Icons.electric_meter_rounded,
-        orbTooltip: c.t('tab_meters'),
-        onOrbTap: () => setState(() => _index = 1),
-        items: [
-          (icon: Icons.task_alt_rounded, label: c.t('tab_tasks')),
-          (icon: Icons.bolt_rounded, label: c.t('tab_meters')),
-          (icon: Icons.currency_rupee_rounded, label: c.t('tab_cash')),
-          (icon: Icons.support_agent_rounded, label: c.t('tab_caretaker_ops')),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _index,
+        onDestinationSelected: (i) => setState(() => _index = i),
+        destinations: [
+          NavigationDestination(
+            icon: const Icon(Icons.task_alt_outlined),
+            selectedIcon: const Icon(Icons.task_alt_rounded),
+            label: c.t('tab_tasks'),
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.bolt_outlined),
+            selectedIcon: const Icon(Icons.bolt_rounded),
+            label: c.t('tab_meters'),
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.currency_rupee_outlined),
+            selectedIcon: const Icon(Icons.currency_rupee_rounded),
+            label: c.t('tab_cash'),
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.support_agent_outlined),
+            selectedIcon: const Icon(Icons.support_agent_rounded),
+            label: c.t('tab_caretaker_ops'),
+          ),
         ],
       ),
     );

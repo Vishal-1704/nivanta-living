@@ -117,60 +117,61 @@ class _LoginScreenState extends State<LoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   // Top Bar with Now Bar & Language Switch
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Flexible(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: AppTheme.obsidian,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 7,
-                                height: 7,
-                                decoration: BoxDecoration(
-                                  color: c.brand.primaryColor,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              const Flexible(
-                                child: Text(
-                                  'PG OS · LIVE',
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      TextButton(
-                        onPressed: c.toggleLanguage,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: AppTheme.warmBorder),
-                          ),
-                          child: Text(
-                            c.lang == AppLang.en ? 'हिंदी में बदलें' : 'English',
-                            style: const TextStyle(color: AppTheme.ink, fontWeight: FontWeight.w800, fontSize: 12),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                  // Row(
+                  //   mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  //   children: [
+                  //     Flexible(
+                  //       child: Container(
+                  //         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  //         decoration: BoxDecoration(
+                  //           color: Colors.white,
+                  //           borderRadius: BorderRadius.circular(999),
+                  //           border: Border.all(color: AppTheme.surfaceBorder),
+                  //         ),
+                  //         child: Row(
+                  //           mainAxisSize: MainAxisSize.min,
+                  //           children: [
+                  //             Container(
+                  //               width: 7,
+                  //               height: 7,
+                  //               decoration: BoxDecoration(
+                  //                 color: c.brand.primaryColor,
+                  //                 shape: BoxShape.circle,
+                  //               ),
+                  //             ),
+                  //             const SizedBox(width: 6),
+                  //             const Flexible(
+                  //               child: Text(
+                  //                 'PG OS · LIVE',
+                  //                 overflow: TextOverflow.ellipsis,
+                  //                 style: TextStyle(color: AppTheme.textPrimary, fontSize: 11, fontWeight: FontWeight.w600),
+                  //               ),
+                  //             ),
+                  //           ],
+                  //         ),
+                  //       ),
+                  //     ),
+                  //     const SizedBox(width: 8),
+                  //     TextButton(
+                  //       onPressed: c.toggleLanguage,
+                  //       child: Container(
+                  //         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  //         decoration: BoxDecoration(
+                  //           color: Colors.white,
+                  //           borderRadius: BorderRadius.circular(999),
+                  //           border: Border.all(color: AppTheme.surfaceBorder),
+                  //         ),
+                  //         child: Text(
+                  //           c.lang == AppLang.en ? 'हिंदी में बदलें' : 'English',
+                  //           style: const TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w600, fontSize: 12),
+                  //         ),
+                  //       ),
+                  //     ),
+                  //   ],
+                  // ),
                   const SizedBox(height: 16),
 
-                  // Brushed Obsidian Metal Brand Hero Card
+                  // Daylight Enterprise Brand Hero Card
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: AppTheme.obsidianMetalCard(c.brand.primaryColor),
@@ -186,7 +187,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           alignment: Alignment.center,
                           child: Text(
                             c.brand.appName.isNotEmpty ? c.brand.appName[0].toUpperCase() : 'N',
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 22),
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 22),
                           ),
                         ),
                         const SizedBox(width: 14),
@@ -198,20 +199,20 @@ class _LoginScreenState extends State<LoginScreen> {
                                 c.brand.appName,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: -0.4,
+                                  color: AppTheme.textPrimary,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: -0.3,
                                 ),
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 c.t('app_tagline'),
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.7),
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
+                                style: const TextStyle(
+                                  color: AppTheme.textSecondary,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w400,
                                 ),
                               ),
                             ],

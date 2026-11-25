@@ -302,7 +302,7 @@ class OwnerFinanceScreen extends StatelessWidget {
           padding: const EdgeInsets.all(20),
           children: [
             Container(
-              padding: const EdgeInsets.all(22),
+              padding: const EdgeInsets.all(20),
               decoration: AppTheme.obsidianMetalCard(ctrl.brand.primaryColor),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -311,12 +311,12 @@ class OwnerFinanceScreen extends StatelessWidget {
                   const SizedBox(height: 10),
                   Text(
                     ctrl.brand.appName,
-                    style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900),
+                    style: const TextStyle(color: AppTheme.textPrimary, fontSize: 20, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     '${ctrl.properties.map((p) => p.city).toSet().join(" · ")} · $vacantBeds Beds Available Now',
-                    style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 13),
+                    style: const TextStyle(color: AppTheme.textSecondary, fontSize: 13),
                   ),
                 ],
               ),
@@ -516,24 +516,24 @@ class OwnerFinanceScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
-        // Brushed Obsidian P&L Hero Card
+        // Daylight P&L Hero Card
         Container(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(18),
           decoration: AppTheme.obsidianMetalCard(ctrl.brand.primaryColor),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
                 'MONTHLY OPERATING P&L LEDGER',
-                style: TextStyle(color: Colors.white60, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.8),
+                style: TextStyle(color: AppTheme.textSecondary, fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 0.6),
               ),
               const SizedBox(height: 6),
               Text(
                 inrFormat.format(net),
                 style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 28,
-                  fontWeight: FontWeight.w900,
+                  color: AppTheme.textPrimary,
+                  fontSize: 26,
+                  fontWeight: FontWeight.w700,
                   fontFeatures: [FontFeature.tabularFigures()],
                 ),
               ),
@@ -542,16 +542,16 @@ class OwnerFinanceScreen extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text('Inflow: ${inrFormat.format(income)}',
-                      style: const TextStyle(color: Color(0xFF6EE7B7), fontWeight: FontWeight.w800, fontSize: 12)),
+                      style: const TextStyle(color: AppTheme.success, fontWeight: FontWeight.w600, fontSize: 12)),
                   Text('Expenses: ${inrFormat.format(exp)}',
-                      style: const TextStyle(color: Color(0xFFFCA5A5), fontWeight: FontWeight.w800, fontSize: 12)),
+                      style: const TextStyle(color: AppTheme.danger, fontWeight: FontWeight.w600, fontSize: 12)),
                 ],
               ),
               const SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
-                  style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: AppTheme.obsidian),
+                  style: FilledButton.styleFrom(backgroundColor: ctrl.brand.primaryColor, foregroundColor: Colors.white),
                   onPressed: () => _openAddStaffExpenseSheet(context),
                   icon: const Icon(Icons.add_card_rounded, size: 17),
                   label: Text(ctrl.t('add_staff_expense')),

@@ -22,9 +22,9 @@ class CaretakerHomeScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
-          // Brushed Obsidian Metal Shift Card
+          // Daylight Enterprise Shift Card
           Container(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(18),
             decoration: AppTheme.obsidianMetalCard(ctrl.brand.primaryColor),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -34,11 +34,11 @@ class CaretakerHomeScreen extends StatelessWidget {
                   children: [
                     Text(
                       ctrl.t('ground_ops_mode').toUpperCase(),
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.65),
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.8,
+                      style: const TextStyle(
+                        color: AppTheme.textSecondary,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.6,
                       ),
                     ),
                     StatusPill(text: '${ctrl.rooms.length} ROOMS', color: ctrl.brand.primaryColor),
@@ -47,15 +47,15 @@ class CaretakerHomeScreen extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text(
                   ctrl.t('cash_in_hand'),
-                  style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 12),
+                  style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12, fontWeight: FontWeight.w400),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   inrFormat.format(cashInHand),
                   style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 28,
-                    fontWeight: FontWeight.w900,
+                    color: AppTheme.textPrimary,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w700,
                     fontFeatures: [FontFeature.tabularFigures()],
                   ),
                 ),
@@ -65,8 +65,8 @@ class CaretakerHomeScreen extends StatelessWidget {
                     Expanded(
                       child: FilledButton.icon(
                         style: FilledButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: AppTheme.obsidian,
+                          backgroundColor: ctrl.brand.primaryColor,
+                          foregroundColor: Colors.white,
                         ),
                         onPressed: () => onJumpTab(1),
                         icon: const Icon(Icons.camera_alt_rounded, size: 16),
@@ -77,9 +77,9 @@ class CaretakerHomeScreen extends StatelessWidget {
                     Expanded(
                       child: OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.white,
-                          side: BorderSide(color: Colors.white.withValues(alpha: 0.3)),
-                          shape: const StadiumBorder(),
+                          foregroundColor: AppTheme.textPrimary,
+                          side: const BorderSide(color: AppTheme.surfaceBorder),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         ),
                         onPressed: () => onJumpTab(2),
                         icon: const Icon(Icons.add_card_rounded, size: 16),
