@@ -604,14 +604,18 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
               Text('${c.t('room_transfer')} · ${ten.tenantName}',
                   style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
               const SizedBox(height: 12),
-              DropdownButtonFormField<PgBed>(
-                initialValue: targetBed,
-                isExpanded: true,
-                items: vacantBeds
-                    .map((b) => DropdownMenuItem(value: b, child: Text(c.bedLabelById(b.id), overflow: TextOverflow.ellipsis)))
-                    .toList(),
-                onChanged: (v) => setS(() => targetBed = v!),
-                decoration: const InputDecoration(labelText: 'New Vacant Bed'),
+              SheetPickerField(
+                label: 'New Vacant Bed',
+                valueText: c.bedLabelById(targetBed.id),
+                onTap: () => showInSheetOptionPicker<PgBed>(
+                  ctx,
+                  title: 'Select New Vacant Bed',
+                  selectedValue: targetBed,
+                  options: vacantBeds
+                      .map((b) => PickerOption<PgBed>(value: b, label: c.bedLabelById(b.id)))
+                      .toList(),
+                  onSelected: (v) => setS(() => targetBed = v),
+                ),
               ),
               const SizedBox(height: 10),
               TextField(

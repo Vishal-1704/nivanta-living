@@ -18,17 +18,37 @@ class OwnerFinanceScreen extends StatefulWidget {
 
 class _OwnerFinanceScreenState extends State<OwnerFinanceScreen> {
   String _invoiceFilter = 'all';
-  DateTime _selectedMonth = DateTime(DateTime.now().year, DateTime.now().month);
-  bool _allMonths = false;
+  String _monthFilter = DateFormat('yyyy-MM').format(DateTime.now());
 
-  String get _monthKey => DateFormat('yyyy-MM').format(_selectedMonth);
-  String get _monthLabel => DateFormat('MMM yyyy').format(_selectedMonth);
+  bool get _allMonths => _monthFilter == 'all';
 
-  void _shiftMonth(int delta) {
-    setState(() {
-      _allMonths = false;
-      _selectedMonth = DateTime(_selectedMonth.year, _selectedMonth.month + delta);
-    });
+  List<({String key, String label})> _monthOptions() {
+    final now = DateTime.now();
+    final items = <({String key, String label})>[
+      (key: 'all', label: 'All Months'),
+    ];
+    // Cap strictly to max 2 future months (+2 down to -11).
+    for (int offset = 2; offset >= -11; offset--) {
+      final dt = DateTime(now.year, now.month + offset);
+      items.add((
+        key: DateFormat('yyyy-MM').format(dt),
+        label: DateFormat('MMM yyyy').format(dt),
+      ));
+    }
+    return items;
+  }
+
+  String get _monthLabel {
+    if (_allMonths) return 'All Months';
+    final parts = _monthFilter.split('-');
+    if (parts.length == 2) {
+      final y = int.tryParse(parts[0]);
+      final m = int.tryParse(parts[1]);
+      if (y != null && m != null) {
+        return DateFormat('MMM yyyy').format(DateTime(y, m));
+      }
+    }
+    return _monthFilter;
   }
 
   static const _staffCategories = [
@@ -340,19 +360,19 @@ class _OwnerFinanceScreenState extends State<OwnerFinanceScreen> {
 
     final monthInvoices = _allMonths
         ? ctrl.invoices
-        : ctrl.invoices.where((inv) => inv.billingMonth == _monthKey).toList();
+        : ctrl.invoices.where((inv) => inv.billingMonth == _monthFilter).toList();
     final monthPayments = _allMonths
         ? ctrl.payments.where((p) => p.status == 'verified').toList()
         : ctrl.payments
-            .where((p) => p.status == 'verified' && DateFormat('yyyy-MM').format(p.createdAt.toLocal()) == _monthKey)
+            .where((p) => p.status == 'verified' && DateFormat('yyyy-MM').format(p.createdAt.toLocal()) == _monthFilter)
             .toList();
     final monthStaffExpenses = _allMonths
         ? ctrl.staffExpenses
-        : ctrl.staffExpenses.where((e) => e.expenseMonth == _monthKey).toList();
+        : ctrl.staffExpenses.where((e) => e.expenseMonth == _monthFilter).toList();
     final monthCashExpenses = (_allMonths
             ? ctrl.cashEntries.where((e) => e.entryType == 'expense')
             : ctrl.cashEntries.where(
-                (e) => e.entryType == 'expense' && DateFormat('yyyy-MM').format(e.createdAt.toLocal()) == _monthKey))
+                (e) => e.entryType == 'expense' && DateFormat('yyyy-MM').format(e.createdAt.toLocal()) == _monthFilter))
         .toList();
 
     final income = monthPayments.fold(0.0, (s, p) => s + p.amount);
@@ -366,38 +386,43 @@ class _OwnerFinanceScreenState extends State<OwnerFinanceScreen> {
       if (_invoiceFilter == 'paid') return inv.balanceDue <= 0;
       return true;
     }).toList();
+    final monthOpts = _monthOptions();
 
     return DefaultTabController(
       length: 2,
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
             child: Row(
               children: [
-                IconButton.outlined(
-                  visualDensity: VisualDensity.compact,
-                  tooltip: 'Previous Month',
-                  onPressed: () => _shiftMonth(-1),
-                  icon: const Icon(Icons.chevron_left_rounded, size: 19),
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  _allMonths ? 'All Months' : _monthLabel,
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
-                ),
-                const SizedBox(width: 6),
-                IconButton.outlined(
-                  visualDensity: VisualDensity.compact,
-                  tooltip: 'Next Month',
-                  onPressed: () => _shiftMonth(1),
-                  icon: const Icon(Icons.chevron_right_rounded, size: 19),
+                const Text(
+                  'Billing Period',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textSecondary),
                 ),
                 const Spacer(),
-                FilterChip(
-                  label: const Text('All Time', style: TextStyle(fontSize: 11.5)),
-                  selected: _allMonths,
-                  onSelected: (v) => setState(() => _allMonths = v),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppTheme.surfaceBorder),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      value: monthOpts.any((m) => m.key == _monthFilter) ? _monthFilter : 'all',
+                      isDense: true,
+                      borderRadius: BorderRadius.circular(14),
+                      icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: AppTheme.textSecondary),
+                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
+                      items: monthOpts
+                          .map((m) => DropdownMenuItem<String>(value: m.key, child: Text(m.label)))
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) setState(() => _monthFilter = v);
+                      },
+                    ),
+                  ),
                 ),
               ],
             ),

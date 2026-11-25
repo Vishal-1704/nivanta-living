@@ -150,18 +150,22 @@ class _CaretakerOpsScreenState extends State<CaretakerOpsScreen> {
                   ),
                   const SizedBox(height: 10),
                   if (vacantBeds.isNotEmpty)
-                    DropdownButtonFormField<String?>(
-                      initialValue: heldBedId,
-                      isExpanded: true,
-                      items: [
-                        const DropdownMenuItem(value: null, child: Text('No Bed Held Yet')),
-                        ...vacantBeds.map((b) => DropdownMenuItem(
-                              value: b.id,
-                              child: Text(ctrl.bedLabelById(b.id), overflow: TextOverflow.ellipsis),
-                            )),
-                      ],
-                      onChanged: (v) => setS(() => heldBedId = v),
-                      decoration: const InputDecoration(labelText: 'Hold Vacant Bed (Optional)'),
+                    SheetPickerField(
+                      label: 'Hold Vacant Bed (Optional)',
+                      valueText: heldBedId == null ? 'No Bed Held Yet' : ctrl.bedLabelById(heldBedId!),
+                      onTap: () => showInSheetOptionPicker<String?>(
+                        ctx,
+                        title: 'Hold Vacant Bed',
+                        selectedValue: heldBedId,
+                        options: [
+                          const PickerOption<String?>(value: null, label: 'No Bed Held Yet'),
+                          ...vacantBeds.map((b) => PickerOption<String?>(
+                                value: b.id,
+                                label: ctrl.bedLabelById(b.id),
+                              )),
+                        ],
+                        onSelected: (v) => setS(() => heldBedId = v),
+                      ),
                     ),
                   const SizedBox(height: 8),
                   TextField(

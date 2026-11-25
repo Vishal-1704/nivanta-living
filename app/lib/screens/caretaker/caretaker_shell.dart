@@ -28,9 +28,12 @@ class _CaretakerShellState extends State<CaretakerShell> {
   Widget build(BuildContext context) {
     final c = widget.ctrl;
     final activePropId = c.activeCarePropertyId;
+    final needsPgChoice = widget.isOwnerOverride && c.properties.length > 1 && activePropId == null;
     final activePropName = activePropId != null ? c.propertyName(activePropId) : '';
     final assignedPgName = widget.isOwnerOverride
-        ? (activePropName.isNotEmpty ? '$activePropName · Caretaker View' : 'Ground Ops')
+        ? (needsPgChoice
+            ? 'Select PG to Operate'
+            : (activePropName.isNotEmpty ? '$activePropName · Caretaker View' : 'Ground Ops'))
         : (c.caretakerUnassigned
             ? 'Unassigned PG'
             : (activePropName.isNotEmpty ? '$activePropName · Ops' : 'Ground Ops'));
@@ -49,6 +52,18 @@ class _CaretakerShellState extends State<CaretakerShell> {
         showProfileAction: !widget.isOwnerOverride,
         extraActions: widget.isOwnerOverride
             ? [
+                if (c.properties.length > 1 && activePropId != null) ...[
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                      foregroundColor: AppTheme.textSecondary,
+                    ),
+                    onPressed: c.clearOwnerCareProperty,
+                    child: const Text('Switch PG', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                  ),
+                  const SizedBox(width: 2),
+                ],
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                     visualDensity: VisualDensity.compact,
@@ -68,32 +83,6 @@ class _CaretakerShellState extends State<CaretakerShell> {
       body: Column(
         children: [
           OnlineStatusBanner(ctrl: c),
-          if (widget.isOwnerOverride && c.properties.length > 1)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                border: Border(bottom: BorderSide(color: AppTheme.surfaceBorder)),
-              ),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    const Text('Operating PG: ',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
-                    ...c.properties.map((p) => Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: ChoiceChip(
-                            label: Text(p.name, style: const TextStyle(fontSize: 11.5)),
-                            selected: activePropId == p.id,
-                            onSelected: (_) => c.setOwnerCareProperty(p.id),
-                          ),
-                        )),
-                  ],
-                ),
-              ),
-            ),
           Expanded(
             child: (c.loading && !c.hasLoadedWorkspaceOnce)
                 ? OfflineSkeletonView(ctrl: c)
@@ -143,11 +132,13 @@ class _CaretakerShellState extends State<CaretakerShell> {
                           ),
                         ),
                       )
-                    : pages[_index],
+                    : needsPgChoice
+                        ? _buildOwnerPgBootChooser(c)
+                        : pages[_index],
           ),
         ],
       ),
-      bottomNavigationBar: (c.caretakerUnassigned && !widget.isOwnerOverride)
+      bottomNavigationBar: ((c.caretakerUnassigned && !widget.isOwnerOverride) || needsPgChoice)
           ? null
           : NavigationBar(
               selectedIndex: _index,
@@ -175,6 +166,77 @@ class _CaretakerShellState extends State<CaretakerShell> {
                 ),
               ],
             ),
+    );
+  }
+
+  Widget _buildOwnerPgBootChooser(AppController c) {
+    final primary = c.brand.primaryColor;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
+      children: [
+        const Text(
+          'Select PG to Operate',
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: AppTheme.textPrimary),
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Choose one PG property to run its Caretaker Ground Ops (meters, cash & complaints).',
+          style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+        ),
+        const SizedBox(height: 16),
+        ...c.properties.map((p) {
+          final roomCount = c.rooms.where((r) => r.propertyId == p.id).length;
+          final propBeds = c.beds.where((b) => b.propertyId == p.id).toList();
+          final vacantCount = propBeds.where((b) => b.status == 'vacant').length;
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Card(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => c.setOwnerCareProperty(p.id),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: primary.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(Icons.apartment_rounded, color: primary),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              p.name,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: AppTheme.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${p.city} · $roomCount Rooms · ${propBeds.length} Beds ($vacantCount free)',
+                              style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        }),
+      ],
     );
   }
 }

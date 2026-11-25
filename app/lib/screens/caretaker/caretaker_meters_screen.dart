@@ -111,35 +111,46 @@ class _CaretakerMetersScreenState extends State<CaretakerMetersScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                DropdownButtonFormField<String>(
-                  initialValue: room.id,
-                  isExpanded: true,
-                  items: scopedRooms
-                      .map((r) => DropdownMenuItem(
-                            value: r.id,
-                            child: Text(
-                              '${c.propertyName(r.propertyId)} · Room ${r.roomNo}',
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ))
-                      .toList(),
-                  onChanged: (v) => setState(() {
-                    _roomId = v;
-                    _newReadingCtrl.clear();
-                  }),
-                  decoration: const InputDecoration(labelText: 'Room'),
+                SheetPickerField(
+                  label: 'Room',
+                  valueText: '${c.propertyName(room.propertyId)} · Room ${room.roomNo}',
+                  onTap: () => showInSheetOptionPicker<String>(
+                    context,
+                    title: 'Select Room for Meter Entry',
+                    selectedValue: room.id,
+                    options: scopedRooms
+                        .map((r) => PickerOption<String>(
+                              value: r.id,
+                              label: 'Room ${r.roomNo}',
+                              subtitle: '${c.propertyName(r.propertyId)} · Last ${r.lastMeterReading.toStringAsFixed(0)}u',
+                            ))
+                        .toList(),
+                    onSelected: (v) => setState(() {
+                      _roomId = v;
+                      _newReadingCtrl.clear();
+                    }),
+                  ),
                 ),
                 const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: _readingType,
-                  isExpanded: true,
-                  items: const [
-                    DropdownMenuItem(value: 'monthly', child: Text('Monthly Reading')),
-                    DropdownMenuItem(value: 'move_in_snapshot', child: Text('Move-In Snapshot')),
-                    DropdownMenuItem(value: 'move_out_snapshot', child: Text('Move-Out Snapshot')),
-                  ],
-                  onChanged: (v) => setState(() => _readingType = v!),
-                  decoration: const InputDecoration(labelText: 'Reading Type'),
+                const Text(
+                  'Reading Type',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.textSecondary),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: const [
+                    ('monthly', 'Monthly Reading'),
+                    ('move_in_snapshot', 'Move-In Snapshot'),
+                    ('move_out_snapshot', 'Move-Out Snapshot'),
+                  ].map((item) {
+                    return ChoiceChip(
+                      label: Text(item.$2, style: const TextStyle(fontSize: 12)),
+                      selected: _readingType == item.$1,
+                      onSelected: (_) => setState(() => _readingType = item.$1),
+                    );
+                  }).toList(),
                 ),
                 const SizedBox(height: 12),
                 Container(

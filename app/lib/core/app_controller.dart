@@ -277,13 +277,18 @@ class AppController extends ChangeNotifier {
       if (ownerSelectedCarePropertyId != null && properties.any((p) => p.id == ownerSelectedCarePropertyId)) {
         return ownerSelectedCarePropertyId;
       }
-      return properties.isNotEmpty ? properties.first.id : null;
+      return properties.length == 1 ? properties.first.id : null;
     }
     return null;
   }
 
   void setOwnerCareProperty(String propId) {
     ownerSelectedCarePropertyId = propId;
+    notifyListeners();
+  }
+
+  void clearOwnerCareProperty() {
+    ownerSelectedCarePropertyId = null;
     notifyListeners();
   }
 
@@ -303,10 +308,14 @@ class AppController extends ChangeNotifier {
 
   void setOwnerGroundOps(bool enabled, {String? propertyId}) {
     ownerGroundOpsMode = enabled;
-    if (propertyId != null) {
+    if (!enabled) {
+      ownerSelectedCarePropertyId = null;
+    } else if (propertyId != null) {
       ownerSelectedCarePropertyId = propertyId;
-    } else if (enabled && ownerSelectedCarePropertyId == null && properties.isNotEmpty) {
+    } else if (properties.length == 1) {
       ownerSelectedCarePropertyId = properties.first.id;
+    } else {
+      ownerSelectedCarePropertyId = null;
     }
     notifyListeners();
   }

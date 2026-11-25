@@ -19,76 +19,96 @@ class TenantComplaintsScreen extends StatelessWidget {
     final descCtrl = TextEditingController();
     Uint8List? photoBytes;
 
-    showDialog(
+    showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setS) => AlertDialog(
-          title: const Text('Raise Maintenance Ticket', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DropdownButtonFormField<String>(
-                  initialValue: category,
-                  isExpanded: true,
-                  items: const [
-                    DropdownMenuItem(value: 'Electrical', child: Text('Electrical / AC')),
-                    DropdownMenuItem(value: 'Plumbing', child: Text('Plumbing / Water')),
-                    DropdownMenuItem(value: 'WiFi', child: Text('Wi-Fi / Network')),
-                    DropdownMenuItem(value: 'Housekeeping', child: Text('Cleaning / Furniture')),
-                  ],
-                  onChanged: (v) => setS(() => category = v!),
-                  decoration: const InputDecoration(labelText: 'Category'),
-                ),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  initialValue: priority,
-                  isExpanded: true,
-                  items: const [
-                    DropdownMenuItem(value: 'normal', child: Text('Normal (48h SLA)')),
-                    DropdownMenuItem(value: 'urgent', child: Text('Urgent (24h SLA)')),
-                  ],
-                  onChanged: (v) => setS(() => priority = v!),
-                  decoration: const InputDecoration(labelText: 'Priority'),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: descCtrl,
-                  maxLines: 3,
-                  decoration: const InputDecoration(labelText: 'Describe the issue'),
-                ),
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    final b = await pickAndCompressPhoto(ctx, title: 'Attach Issue Photo');
-                    if (b != null) setS(() => photoBytes = b);
-                  },
-                  icon: Icon(photoBytes != null ? Icons.check_circle : Icons.camera_alt_outlined),
-                  label: Text(photoBytes != null ? 'Photo Attached ✓' : 'Take / Attach Photo'),
-                ),
-              ],
+        builder: (ctx, setS) => SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text('Raise Maintenance Ticket', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 12),
+                  const Text('Category',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: const [
+                      ('Electrical', 'Electrical / AC'),
+                      ('Plumbing', 'Plumbing / Water'),
+                      ('WiFi', 'Wi-Fi / Network'),
+                      ('Housekeeping', 'Cleaning / Furniture'),
+                    ].map((item) {
+                      return ChoiceChip(
+                        label: Text(item.$2, style: const TextStyle(fontSize: 12)),
+                        selected: category == item.$1,
+                        onSelected: (_) => setS(() => category = item.$1),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text('Priority',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: const [
+                      ('normal', 'Normal (48h SLA)'),
+                      ('urgent', 'Urgent (24h SLA)'),
+                    ].map((item) {
+                      return ChoiceChip(
+                        label: Text(item.$2, style: const TextStyle(fontSize: 12)),
+                        selected: priority == item.$1,
+                        onSelected: (_) => setS(() => priority = item.$1),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: descCtrl,
+                    maxLines: 3,
+                    decoration: const InputDecoration(labelText: 'Describe the issue'),
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final b = await pickAndCompressPhoto(ctx, title: 'Attach Issue Photo');
+                      if (b != null) setS(() => photoBytes = b);
+                    },
+                    icon: Icon(photoBytes != null ? Icons.check_circle : Icons.camera_alt_outlined),
+                    label: Text(photoBytes != null ? 'Photo Attached ✓' : 'Take / Attach Photo'),
+                  ),
+                  const SizedBox(height: 14),
+                  ElevatedButton(
+                    onPressed: () async {
+                      if (descCtrl.text.trim().isEmpty) return;
+                      Navigator.pop(ctx);
+                      await ctrl.raiseComplaint(
+                        propertyId: propId,
+                        roomId: ten?.roomId,
+                        tenancyId: ten?.id,
+                        category: category,
+                        priority: priority,
+                        description: descCtrl.text,
+                        photoBytes: photoBytes,
+                      );
+                      if (context.mounted) showSnack(context, 'Ticket submitted!');
+                    },
+                    child: const Text('Submit Ticket'),
+                  ),
+                ],
+              ),
             ),
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            ElevatedButton(
-              onPressed: () async {
-                if (descCtrl.text.trim().isEmpty) return;
-                Navigator.pop(ctx);
-                await ctrl.raiseComplaint(
-                  propertyId: propId,
-                  roomId: ten?.roomId,
-                  tenancyId: ten?.id,
-                  category: category,
-                  priority: priority,
-                  description: descCtrl.text,
-                  photoBytes: photoBytes,
-                );
-                if (context.mounted) showSnack(context, 'Ticket submitted!');
-              },
-              child: const Text('Submit Ticket'),
-            ),
-          ],
         ),
       ),
     );

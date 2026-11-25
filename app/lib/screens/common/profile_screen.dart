@@ -229,9 +229,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
                   child: ExpansionTile(
                     leading: const Icon(Icons.settings_outlined, color: AppTheme.textSecondary),
-                    title: const Text('One-Time Brand, Docs & Caretaker Mode',
+                    title: const Text('UPI QR, Docs & Caretaker Mode',
                         style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                    subtitle: const Text('UPI QR, brand rules, storefront, password & email',
+                    subtitle: const Text('UPI QR, notice rules, KYC docs, password & email',
                         style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
                     children: [
                       const Divider(height: 1, color: AppTheme.surfaceBorder),
@@ -248,7 +248,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       const Divider(height: 1, color: AppTheme.surfaceBorder),
                       ListTile(
                         leading: Icon(Icons.qr_code_2_rounded, color: primary),
-                        title: const Text('UPI QR, PG Brand & Rules',
+                        title: const Text('UPI QR & Notice Rules',
                             style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
                         subtitle: Text(
                           'UPI: ${c.org?.ownerUpiId.isNotEmpty == true ? c.org!.ownerUpiId : "Not set"} · QR ${c.org?.ownerUpiQrUrl.isNotEmpty == true ? "Uploaded ✓" : "Missing"}',
@@ -256,16 +256,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                         trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary),
                         onTap: () => _openBrandingAndQrSheet(context),
-                      ),
-                      const Divider(height: 1, color: AppTheme.surfaceBorder),
-                      ListTile(
-                        leading: Icon(Icons.public_rounded, color: primary),
-                        title: const Text('Public PG Storefront',
-                            style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
-                        subtitle: const Text('Preview & share vacant rooms on WhatsApp',
-                            style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
-                        trailing: const Icon(Icons.north_east_rounded, size: 18, color: AppTheme.textSecondary),
-                        onTap: () => _openPublicPgPreview(context),
                       ),
                       const Divider(height: 1, color: AppTheme.surfaceBorder),
                       ListTile(
@@ -401,7 +391,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final nameCtrl = TextEditingController(text: c.org?.name ?? c.brand.appName);
     final upiCtrl = TextEditingController(text: c.org?.ownerUpiId ?? '');
     final noticeCtrl = TextEditingController(text: '${c.org?.defaultNoticeDays ?? 30}');
-    String selectedHex = c.org?.primaryColor ?? '#4F46E5';
+    final lockedHex = c.org?.primaryColor ?? '#4F46E5';
     Uint8List? qrBytes;
 
     showModalBottomSheet(
@@ -410,136 +400,58 @@ class _ProfileScreenState extends State<ProfileScreen> {
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setS) => Padding(
-          padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text('PG Brand, UPI & Notice Settings', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 12),
-                TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'PG Brand Name')),
-                const SizedBox(height: 10),
-                TextField(controller: upiCtrl, decoration: const InputDecoration(labelText: 'Owner UPI ID (VPA)')),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: noticeCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Default Notice Period (Days)'),
-                ),
-                const SizedBox(height: 12),
-                const Text('Brand Color', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppTheme.textSecondary)),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 10,
-                  children: AppTheme.whiteLabelPresets.map((preset) {
-                    final hex = preset['hex'] as String;
-                    final col = preset['color'] as Color;
-                    final selected = selectedHex.toUpperCase() == hex.toUpperCase();
-                    return GestureDetector(
-                      onTap: () => setS(() => selectedHex = hex),
-                      child: CircleAvatar(
-                        radius: 17,
-                        backgroundColor: col,
-                        child: selected ? const Icon(Icons.check, color: Colors.white, size: 17) : null,
-                      ),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    final b = await pickAndCompressPhoto(ctx, title: 'Upload Owner UPI QR Image');
-                    if (b != null) setS(() => qrBytes = b);
-                  },
-                  icon: Icon(qrBytes != null ? Icons.check_circle : Icons.qr_code_2_rounded),
-                  label: Text(qrBytes != null ? 'UPI QR Selected ✓' : 'Upload UPI QR Image'),
-                ),
-                const SizedBox(height: 14),
-                ElevatedButton(
-                  onPressed: () async {
-                    Navigator.pop(ctx);
-                    await c.updateOrgBranding(
-                      name: nameCtrl.text,
-                      upiId: upiCtrl.text,
-                      primaryHex: selectedHex,
-                      noticeDays: int.tryParse(noticeCtrl.text) ?? 30,
-                      upiQrBytes: qrBytes,
-                    );
-                    if (context.mounted) showSnack(context, 'PG brand & UPI settings updated!');
-                  },
-                  child: const Text('Save Settings'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _openPublicPgPreview(BuildContext context) {
-    final c = widget.ctrl;
-    final vacantBeds = c.beds.where((b) => b.status == 'vacant').length;
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppTheme.daylightCanvas,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.75,
-        builder: (_, scrollCtrl) => ListView(
-          controller: scrollCtrl,
-          padding: const EdgeInsets.all(20),
-          children: [
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: AppTheme.obsidianMetalCard(c.brand.primaryColor),
+        builder: (ctx, setS) => SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
+            child: SingleChildScrollView(
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  StatusPill(text: 'PUBLIC PG STOREFRONT', color: c.brand.primaryColor),
+                  const Text('UPI QR & Notice Settings', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 12),
+                  TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'PG Brand Name')),
+                  const SizedBox(height: 10),
+                  TextField(controller: upiCtrl, decoration: const InputDecoration(labelText: 'Owner UPI ID (VPA)')),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: noticeCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Default Notice Period (Days)'),
+                  ),
                   const SizedBox(height: 8),
-                  Text(c.brand.appName, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${c.properties.map((p) => p.city).toSet().join(" · ")} · $vacantBeds Beds Available Now',
-                    style: const TextStyle(color: AppTheme.textSecondary, fontSize: 13),
+                  const Text(
+                    'Brand color & white-label theme are locked after registration (DB-managed).',
+                    style: TextStyle(fontSize: 11.5, color: AppTheme.textSecondary),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final b = await pickAndCompressPhoto(ctx, title: 'Upload Owner UPI QR Image');
+                      if (b != null) setS(() => qrBytes = b);
+                    },
+                    icon: Icon(qrBytes != null ? Icons.check_circle : Icons.qr_code_2_rounded),
+                    label: Text(qrBytes != null ? 'UPI QR Selected ✓' : 'Upload UPI QR Image'),
+                  ),
+                  const SizedBox(height: 14),
+                  ElevatedButton(
+                    onPressed: () async {
+                      Navigator.pop(ctx);
+                      await c.updateOrgBranding(
+                        name: nameCtrl.text,
+                        upiId: upiCtrl.text,
+                        primaryHex: lockedHex,
+                        noticeDays: int.tryParse(noticeCtrl.text) ?? 30,
+                        upiQrBytes: qrBytes,
+                      );
+                      if (context.mounted) showSnack(context, 'UPI & PG settings updated!');
+                    },
+                    child: const Text('Save Settings'),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 12),
-            ...c.properties.map((p) {
-              final pRooms = c.rooms.where((r) => r.propertyId == p.id).toList();
-              final pVac = c.beds.where((b) => b.propertyId == p.id && b.status == 'vacant').length;
-              final minRent = pRooms.isEmpty ? 8000.0 : pRooms.map((r) => r.defaultRent).reduce((a, b) => a < b ? a : b);
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Card(
-                  child: ListTile(
-                    title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: Text('${p.address} · From ${inrFormat.format(minRent)}/mo'),
-                    trailing: StatusPill(text: '$pVac Vacant', color: AppTheme.info),
-                  ),
-                ),
-              );
-            }),
-            const SizedBox(height: 12),
-            ElevatedButton.icon(
-              onPressed: () {
-                c.shareOnWhatsApp(
-                  phone: '',
-                  message:
-                      'Check out ${c.brand.appName} (${c.properties.length} properties, $vacantBeds beds open). Transparent sub-meter billing & direct UPI rent.',
-                );
-              },
-              icon: const Icon(Icons.share_rounded),
-              label: const Text('Share PG Listing on WhatsApp'),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -559,67 +471,89 @@ class _ProfileScreenState extends State<ProfileScreen> {
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setS) => Padding(
-          padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text('Upload Agreement / KYC Doc', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: docType,
-                isExpanded: true,
-                items: const [
-                  DropdownMenuItem(value: 'agreement', child: Text('PG Rental Agreement')),
-                  DropdownMenuItem(value: 'kyc_meta', child: Text('Tenant ID / KYC')),
-                  DropdownMenuItem(value: 'house_rules', child: Text('House Rules PDF/Photo')),
-                  DropdownMenuItem(value: 'other', child: Text('Other / Police Verification')),
-                ],
-                onChanged: (v) => setS(() => docType = v!),
-                decoration: const InputDecoration(labelText: 'Document Type'),
-              ),
-              const SizedBox(height: 8),
-              if (c.tenancies.isNotEmpty)
-                DropdownButtonFormField<String?>(
-                  initialValue: tenancyId,
-                  isExpanded: true,
-                  items: [
-                    const DropdownMenuItem(value: null, child: Text('General PG Document')),
-                    ...c.tenancies.map((t) => DropdownMenuItem(value: t.id, child: Text(t.tenantName, overflow: TextOverflow.ellipsis))),
+        builder: (ctx, setS) => SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text('Upload Agreement / KYC Doc', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 12),
+                  const Text('Document Type',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: const [
+                      ('agreement', 'Rental Agreement'),
+                      ('kyc_meta', 'Tenant KYC'),
+                      ('house_rules', 'House Rules'),
+                      ('other', 'Other / Police'),
+                    ].map((item) {
+                      return ChoiceChip(
+                        label: Text(item.$2, style: const TextStyle(fontSize: 12)),
+                        selected: docType == item.$1,
+                        onSelected: (_) => setS(() => docType = item.$1),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 10),
+                  if (c.tenancies.isNotEmpty) ...[
+                    SheetPickerField(
+                      label: 'Resident (Optional)',
+                      valueText: tenancyId == null
+                          ? 'General PG Document'
+                          : (c.tenancies.where((t) => t.id == tenancyId).firstOrNull?.tenantName ?? 'General PG Document'),
+                      onTap: () => showInSheetOptionPicker<String?>(
+                        ctx,
+                        title: 'Link to Resident',
+                        selectedValue: tenancyId,
+                        options: [
+                          const PickerOption<String?>(value: null, label: 'General PG Document'),
+                          ...c.tenancies.map((t) => PickerOption<String?>(
+                                value: t.id,
+                                label: t.tenantName,
+                                subtitle: c.bedLabelById(t.bedId),
+                              )),
+                        ],
+                        onSelected: (v) => setS(() => tenancyId = v),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
                   ],
-                  onChanged: (v) => setS(() => tenancyId = v),
-                  decoration: const InputDecoration(labelText: 'Resident (Optional)'),
-                ),
-              const SizedBox(height: 8),
-              TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'Document Title')),
-              const SizedBox(height: 10),
-              OutlinedButton.icon(
-                onPressed: () async {
-                  final b = await pickAndCompressPhoto(ctx, title: 'Attach Document Photo');
-                  if (b != null) setS(() => docBytes = b);
-                },
-                icon: Icon(docBytes != null ? Icons.check_circle : Icons.camera_alt_outlined),
-                label: Text(docBytes != null ? 'Document Attached ✓' : 'Select / Capture Document'),
+                  TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'Document Title')),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final b = await pickAndCompressPhoto(ctx, title: 'Attach Document Photo');
+                      if (b != null) setS(() => docBytes = b);
+                    },
+                    icon: Icon(docBytes != null ? Icons.check_circle : Icons.camera_alt_outlined),
+                    label: Text(docBytes != null ? 'Document Attached ✓' : 'Select / Capture Document'),
+                  ),
+                  const SizedBox(height: 14),
+                  ElevatedButton(
+                    onPressed: docBytes == null
+                        ? null
+                        : () async {
+                            Navigator.pop(ctx);
+                            await c.uploadDocument(
+                              propertyId: c.properties.first.id,
+                              tenancyId: tenancyId,
+                              docType: docType,
+                              title: titleCtrl.text.trim().isEmpty ? docType : titleCtrl.text,
+                              fileBytes: docBytes!,
+                            );
+                            if (context.mounted) showSnack(context, 'Document saved!');
+                          },
+                    child: const Text('Upload Document'),
+                  ),
+                ],
               ),
-              const SizedBox(height: 14),
-              ElevatedButton(
-                onPressed: docBytes == null
-                    ? null
-                    : () async {
-                        Navigator.pop(ctx);
-                        await c.uploadDocument(
-                          propertyId: c.properties.first.id,
-                          tenancyId: tenancyId,
-                          docType: docType,
-                          title: titleCtrl.text.trim().isEmpty ? docType : titleCtrl.text,
-                          fileBytes: docBytes!,
-                        );
-                        if (context.mounted) showSnack(context, 'Document saved!');
-                      },
-                child: const Text('Upload Document'),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -645,38 +579,64 @@ class _ProfileScreenState extends State<ProfileScreen> {
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setS) => Padding(
-          padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text('Add Caretaker or Tenant Login', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: role,
-                  isExpanded: true,
-                  items: const [
-                    DropdownMenuItem(value: 'caretaker', child: Text('Caretaker (Assigned PG Only)')),
-                    DropdownMenuItem(value: 'tenant', child: Text('Tenant (Resident)')),
-                  ],
-                  onChanged: (v) => setS(() => role = v!),
-                  decoration: const InputDecoration(labelText: 'Role'),
-                ),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  initialValue: propId,
-                  isExpanded: true,
-                  items: c.properties
-                      .map((p) => DropdownMenuItem(value: p.id, child: Text(p.name, overflow: TextOverflow.ellipsis)))
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) setS(() => propId = v);
-                  },
-                  decoration: const InputDecoration(labelText: 'Assigned PG Property *'),
-                ),
-                const SizedBox(height: 8),
+        builder: (ctx, setS) => SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text('Add Caretaker or Tenant Login', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 12),
+                  const Text('Role',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: const [
+                      ('caretaker', 'Caretaker (Assigned PG Only)'),
+                      ('tenant', 'Tenant (Resident)'),
+                    ].map((item) {
+                      return ChoiceChip(
+                        label: Text(item.$2, style: const TextStyle(fontSize: 12)),
+                        selected: role == item.$1,
+                        onSelected: (_) => setS(() => role = item.$1),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 10),
+                  if (c.properties.length <= 3) ...[
+                    const Text('Assigned PG Property *',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: c.properties
+                          .map((p) => ChoiceChip(
+                                label: Text(p.name, style: const TextStyle(fontSize: 12)),
+                                selected: propId == p.id,
+                                onSelected: (_) => setS(() => propId = p.id),
+                              ))
+                          .toList(),
+                    ),
+                  ] else
+                    SheetPickerField(
+                      label: 'Assigned PG Property *',
+                      valueText: c.propertyName(propId),
+                      onTap: () => showInSheetOptionPicker<String>(
+                        ctx,
+                        title: 'Select Assigned PG Property',
+                        selectedValue: propId,
+                        options: c.properties
+                            .map((p) => PickerOption<String>(value: p.id, label: p.name, subtitle: p.city))
+                            .toList(),
+                        onSelected: (v) => setS(() => propId = v),
+                      ),
+                    ),
+                  const SizedBox(height: 10),
                 TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Full Name')),
                 const SizedBox(height: 8),
                 TextField(
@@ -714,6 +674,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
       ),
+      ),
     );
   }
 
@@ -723,42 +684,68 @@ class _ProfileScreenState extends State<ProfileScreen> {
     String selectedProp = (m.assignedPropertyId != null && c.properties.any((p) => p.id == m.assignedPropertyId))
         ? m.assignedPropertyId!
         : c.properties.first.id;
-    showDialog(
+    showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setS) => AlertDialog(
-          title: Text('Assign PG · ${m.fullName.isEmpty ? m.phone : m.fullName}',
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-          content: DropdownButtonFormField<String>(
-            initialValue: selectedProp,
-            isExpanded: true,
-            items: c.properties
-                .map((p) => DropdownMenuItem(value: p.id, child: Text(p.name, overflow: TextOverflow.ellipsis)))
-                .toList(),
-            onChanged: (v) {
-              if (v != null) setS(() => selectedProp = v);
-            },
-            decoration: const InputDecoration(labelText: 'Assigned PG Property'),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            ElevatedButton(
-              onPressed: () async {
-                Navigator.pop(ctx);
-                try {
-                  await c.reassignMemberProperty(
-                    userId: m.userId,
-                    memberRole: m.role,
-                    propertyId: selectedProp,
-                  );
-                  if (context.mounted) showSnack(context, 'Caretaker assigned to PG!');
-                } catch (e) {
-                  if (context.mounted) showSnack(context, e.toString(), isError: true);
-                }
-              },
-              child: const Text('Save Assignment'),
+        builder: (ctx, setS) => SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Assign PG · ${m.fullName.isEmpty ? m.phone : m.fullName}',
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 12),
+                if (c.properties.length <= 3)
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: c.properties
+                        .map((p) => ChoiceChip(
+                              label: Text(p.name, style: const TextStyle(fontSize: 12.5)),
+                              selected: selectedProp == p.id,
+                              onSelected: (_) => setS(() => selectedProp = p.id),
+                            ))
+                        .toList(),
+                  )
+                else
+                  SheetPickerField(
+                    label: 'Assigned PG Property',
+                    valueText: c.propertyName(selectedProp),
+                    onTap: () => showInSheetOptionPicker<String>(
+                      ctx,
+                      title: 'Select Assigned PG Property',
+                      selectedValue: selectedProp,
+                      options: c.properties
+                          .map((p) => PickerOption<String>(value: p.id, label: p.name, subtitle: p.city))
+                          .toList(),
+                      onSelected: (v) => setS(() => selectedProp = v),
+                    ),
+                  ),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: () async {
+                    Navigator.pop(ctx);
+                    try {
+                      await c.reassignMemberProperty(
+                        userId: m.userId,
+                        memberRole: m.role,
+                        propertyId: selectedProp,
+                      );
+                      if (context.mounted) showSnack(context, 'Caretaker assigned to PG!');
+                    } catch (e) {
+                      if (context.mounted) showSnack(context, e.toString(), isError: true);
+                    }
+                  },
+                  child: const Text('Save Assignment'),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

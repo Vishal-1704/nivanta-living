@@ -55,24 +55,28 @@ class CaretakerHomeScreen extends StatelessWidget {
                   children: [
                     const Text('Quick Tenant Check-In', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 12),
-                    DropdownButtonFormField<PgBed>(
-                      initialValue: selectedBed,
-                      isExpanded: true,
-                      items: vacantBeds
-                          .map((b) => DropdownMenuItem(
-                                value: b,
-                                child: Text(ctrl.bedLabelById(b.id), overflow: TextOverflow.ellipsis),
-                              ))
-                          .toList(),
-                      onChanged: (v) {
-                        if (v != null) {
+                    SheetPickerField(
+                      label: 'Select Vacant Bed',
+                      valueText: ctrl.bedLabelById(selectedBed.id),
+                      onTap: () => showInSheetOptionPicker<PgBed>(
+                        ctx,
+                        title: 'Select Vacant Bed',
+                        selectedValue: selectedBed,
+                        options: vacantBeds
+                            .map((b) => PickerOption<PgBed>(
+                                  value: b,
+                                  label: ctrl.bedLabelById(b.id),
+                                  subtitle:
+                                      'Rent ₹${ctrl.rooms.where((r) => r.id == b.roomId).firstOrNull?.defaultRent.toStringAsFixed(0) ?? "-"}/mo',
+                                ))
+                            .toList(),
+                        onSelected: (v) {
                           setS(() {
                             selectedBed = v;
                             syncDefaults(v);
                           });
-                        }
-                      },
-                      decoration: const InputDecoration(labelText: 'Select Vacant Bed'),
+                        },
+                      ),
                     ),
                     const SizedBox(height: 10),
                     TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Tenant Name')),

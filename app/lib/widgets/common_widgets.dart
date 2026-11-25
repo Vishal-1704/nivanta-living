@@ -475,3 +475,160 @@ class _OfflineSkeletonViewState extends State<OfflineSkeletonView> with SingleTi
     );
   }
 }
+
+/// Option descriptor for [showInSheetOptionPicker].
+class PickerOption<T> {
+  final T value;
+  final String label;
+  final String? subtitle;
+  const PickerOption({required this.value, required this.label, this.subtitle});
+}
+
+/// Tappable form-style field that opens an in-sheet picker instead of a root-overlay dropdown menu.
+class SheetPickerField extends StatelessWidget {
+  final String label;
+  final String valueText;
+  final VoidCallback onTap;
+  final IconData? prefixIcon;
+
+  const SheetPickerField({
+    super.key,
+    required this.label,
+    required this.valueText,
+    required this.onTap,
+    this.prefixIcon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: onTap,
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: label,
+          prefixIcon: prefixIcon != null ? Icon(prefixIcon, size: 18) : null,
+          suffixIcon: const Icon(Icons.keyboard_arrow_down_rounded, color: AppTheme.textSecondary),
+        ),
+        child: Text(
+          valueText,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: AppTheme.textPrimary),
+        ),
+      ),
+    );
+  }
+}
+
+/// Clean bottom-sheet picker that stays safely inside modal sheet bounds and supports search.
+Future<T?> showInSheetOptionPicker<T>(
+  BuildContext context, {
+  required String title,
+  required List<PickerOption<T>> options,
+  T? selectedValue,
+  ValueChanged<T>? onSelected,
+  bool searchable = true,
+}) {
+  final searchCtrl = TextEditingController();
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.white,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setS) {
+        final q = searchCtrl.text.trim().toLowerCase();
+        final filtered = q.isEmpty
+            ? options
+            : options.where((o) {
+                return o.label.toLowerCase().contains(q) ||
+                    (o.subtitle?.toLowerCase().contains(q) ?? false);
+              }).toList();
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.72),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(16, 14, 16, MediaQuery.of(ctx).viewInsets.bottom + 14),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          title,
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.textPrimary),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        icon: const Icon(Icons.close_rounded),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ],
+                  ),
+                  if (searchable && options.length > 6) ...[
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: searchCtrl,
+                      onChanged: (_) => setS(() {}),
+                      decoration: const InputDecoration(
+                        hintText: 'Search...',
+                        prefixIcon: Icon(Icons.search_rounded, size: 18),
+                        isDense: true,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  Flexible(
+                    child: filtered.isEmpty
+                        ? const Padding(
+                            padding: EdgeInsets.all(24),
+                            child: Center(
+                              child: Text('No matching options', style: TextStyle(color: AppTheme.textSecondary)),
+                            ),
+                          )
+                        : ListView.separated(
+                            shrinkWrap: true,
+                            itemCount: filtered.length,
+                            separatorBuilder: (ctx, index) => const Divider(height: 1, color: AppTheme.surfaceBorder),
+                            itemBuilder: (_, i) {
+                              final opt = filtered[i];
+                              final selected = opt.value == selectedValue;
+                              return ListTile(
+                                dense: true,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                selected: selected,
+                                selectedTileColor: Theme.of(ctx).colorScheme.primary.withValues(alpha: 0.08),
+                                title: Text(
+                                  opt.label,
+                                  style: TextStyle(
+                                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                                    color: AppTheme.textPrimary,
+                                  ),
+                                ),
+                                subtitle: opt.subtitle != null
+                                    ? Text(opt.subtitle!, style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary))
+                                    : null,
+                                trailing: selected
+                                    ? Icon(Icons.check_circle_rounded, size: 18, color: Theme.of(ctx).colorScheme.primary)
+                                    : null,
+                                onTap: () {
+                                  Navigator.pop(ctx, opt.value);
+                                  onSelected?.call(opt.value);
+                                },
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
