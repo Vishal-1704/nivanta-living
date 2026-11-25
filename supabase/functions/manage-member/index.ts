@@ -34,24 +34,31 @@ Deno.serve(async (req) => {
     const body = await req.json()
     const { action, org_id, role, full_name, phone, email, password, assigned_property_id, target_user_id } = body
 
-    // Verify caller is an owner of org_id
-    const { data: ownerCheck } = await supabaseAdmin
+    // Verify caller is an active owner OR active caretaker of org_id
+    const { data: callerMemberships, error: memErr } = await supabaseAdmin
       .from('org_memberships')
-      .select('id')
+      .select('role, assigned_property_id')
       .eq('org_id', org_id)
       .eq('user_id', callerData.user.id)
-      .eq('role', 'owner')
       .eq('is_active', true)
-      .maybeSingle()
 
-    if (!ownerCheck) {
-      return new Response(JSON.stringify({ error: 'Only PG Owner can manage team/tenant accounts' }), {
+    if (memErr || !callerMemberships || callerMemberships.length === 0) {
+      return new Response(JSON.stringify({ error: 'Unauthorized org access' }), {
         status: 403,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
 
+    const isOwner = callerMemberships.some((m) => m.role === 'owner')
+    const caretakerMem = callerMemberships.find((m) => m.role === 'caretaker')
+
     if (action === 'reassign_property') {
+      if (!isOwner) {
+        return new Response(JSON.stringify({ error: 'Only PG Owner can reassign PG properties' }), {
+          status: 403,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        })
+      }
       if (!target_user_id || !assigned_property_id) {
         return new Response(JSON.stringify({ error: 'target_user_id and assigned_property_id required' }), {
           status: 400,
@@ -72,6 +79,12 @@ Deno.serve(async (req) => {
     }
 
     if (action === 'reset_password') {
+      if (!isOwner) {
+        return new Response(JSON.stringify({ error: 'Only PG Owner can reset member PIN/passwords' }), {
+          status: 403,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        })
+      }
       if (!target_user_id || !password) {
         return new Response(JSON.stringify({ error: 'target_user_id and password required' }), {
           status: 400,
@@ -104,6 +117,26 @@ Deno.serve(async (req) => {
     }
 
     // Default: create or link member
+    // Caretakers may ONLY create/enroll Tenant logins strictly within their own assigned_property_id.
+    if (!isOwner) {
+      const allowedCare = Boolean(
+        caretakerMem &&
+          role === 'tenant' &&
+          caretakerMem.assigned_property_id &&
+          assigned_property_id &&
+          caretakerMem.assigned_property_id === assigned_property_id,
+      )
+      if (!allowedCare) {
+        return new Response(
+          JSON.stringify({ error: 'Caretakers can only create tenant logins for their assigned PG property' }),
+          {
+            status: 403,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          },
+        )
+      }
+    }
+
     const normalizedPhone = String(phone ?? '').replace(/\D/g, '').slice(-10)
     if (!normalizedPhone || !password || !role) {
       return new Response(JSON.stringify({ error: 'phone, password, and role are required' }), {
@@ -155,7 +188,39 @@ Deno.serve(async (req) => {
       is_active: true,
     }, { onConflict: 'org_id,user_id,role' })
 
-    return new Response(JSON.stringify({ ok: true, user_id: userId }), {
+    // When enrolling/creating a Tenant login, backfill unlinked active tenancies & invoices
+    // strictly scoped by org_id + property_id (when provided) + tenant_phone to prevent cross-PG/historical collisions.
+    let linkedTenancies = 0
+    if (role === 'tenant') {
+      let tenQuery = supabaseAdmin
+        .from('tenancies')
+        .select('id')
+        .eq('org_id', org_id)
+        .eq('tenant_phone', normalizedPhone)
+        .is('tenant_user_id', null)
+        .neq('status', 'checked_out')
+
+      if (assigned_property_id) {
+        tenQuery = tenQuery.eq('property_id', assigned_property_id)
+      }
+
+      const { data: unlinkedTenancies } = await tenQuery
+      const ids = (unlinkedTenancies ?? []).map((t) => t.id).filter(Boolean)
+      if (ids.length > 0) {
+        await supabaseAdmin
+          .from('tenancies')
+          .update({ tenant_user_id: userId })
+          .in('id', ids)
+        await supabaseAdmin
+          .from('invoices')
+          .update({ tenant_user_id: userId })
+          .in('tenancy_id', ids)
+          .is('tenant_user_id', null)
+        linkedTenancies = ids.length
+      }
+    }
+
+    return new Response(JSON.stringify({ ok: true, user_id: userId, linked_tenancies: linkedTenancies }), {
       status: 200,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })

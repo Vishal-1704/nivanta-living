@@ -740,7 +740,13 @@ class AppController extends ChangeNotifier {
       final effectiveGrace = graceDays ?? graceDaysForProperty(bed.propertyId);
       final effectiveJoin = joinDate ?? DateTime.now();
 
-      if (initialPassword != null && initialPassword.trim().length >= 6 && normPhone.length == 10) {
+      if (initialPassword != null && initialPassword.trim().isNotEmpty) {
+        if (normPhone.length != 10) {
+          throw Exception('Enter a valid 10-digit mobile number to create tenant login.');
+        }
+        if (initialPassword.trim().length < 6) {
+          throw Exception('Tenant login PIN/password must be at least 6 characters.');
+        }
         final resp = await _sb.functions.invoke('manage-member', body: {
           'action': 'create',
           'org_id': org!.id,
@@ -751,7 +757,11 @@ class AppController extends ChangeNotifier {
           'password': initialPassword.trim(),
           'assigned_property_id': bed.propertyId,
         });
-        if (resp.status == 200 && resp.data is Map) {
+        if (resp.status != 200) {
+          final err = (resp.data is Map ? resp.data['error'] : null) ?? 'Could not create tenant app login';
+          throw Exception(err.toString());
+        }
+        if (resp.data is Map) {
           tenantUid = resp.data['user_id'] as String?;
         }
       }
@@ -792,6 +802,38 @@ class AppController extends ChangeNotifier {
         'status': 'unpaid',
       });
 
+      await loadWorkspace(quiet: true);
+    });
+  }
+
+  /// Creates or links a Tenant's app login for an existing active tenancy (Owner or assigned Caretaker).
+  Future<void> enableTenantLogin({
+    required PgTenancy tenancy,
+    required String password,
+    String? email,
+  }) async {
+    await _runGuarded(() async {
+      final normPhone = _normalizePhone(tenancy.tenantPhone);
+      if (normPhone.length != 10) {
+        throw Exception('Tenant needs a valid 10-digit mobile number.');
+      }
+      if (password.trim().length < 6) {
+        throw Exception('Tenant login PIN/password must be at least 6 characters.');
+      }
+      final resp = await _sb.functions.invoke('manage-member', body: {
+        'action': 'create',
+        'org_id': org!.id,
+        'role': 'tenant',
+        'full_name': tenancy.tenantName,
+        'phone': normPhone,
+        'email': email?.trim() ?? '',
+        'password': password.trim(),
+        'assigned_property_id': tenancy.propertyId,
+      });
+      if (resp.status != 200) {
+        final err = (resp.data is Map ? resp.data['error'] : null) ?? 'Could not enable tenant login';
+        throw Exception(err.toString());
+      }
       await loadWorkspace(quiet: true);
     });
   }
@@ -1625,12 +1667,16 @@ class AppController extends ChangeNotifier {
     return tenancies.isNotEmpty ? tenancies.first : null;
   }
 
-  String propertyName(String? propertyId) {
+  PgProperty? propertyById(String? propertyId) {
     for (final p in properties) {
-      if (p.id == propertyId) return p.name;
+      if (p.id == propertyId) return p;
     }
-    return '';
+    return null;
   }
+
+  String propertyName(String? propertyId) => propertyById(propertyId)?.name ?? '';
+
+  String propertyCity(String? propertyId) => propertyById(propertyId)?.city ?? '';
 
   String roomLabel(String? roomId) {
     for (final r in rooms) {

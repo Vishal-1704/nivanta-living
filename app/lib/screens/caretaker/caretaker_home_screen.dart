@@ -24,6 +24,7 @@ class CaretakerHomeScreen extends StatelessWidget {
     PgBed selectedBed = vacantBeds.first;
     final nameCtrl = TextEditingController();
     final phoneCtrl = TextEditingController();
+    final pinCtrl = TextEditingController();
     final rentCtrl = TextEditingController();
     final depCtrl = TextEditingController();
     String cycle = 'first_to_first';
@@ -85,6 +86,14 @@ class CaretakerHomeScreen extends StatelessWidget {
                       controller: phoneCtrl,
                       keyboardType: TextInputType.phone,
                       decoration: const InputDecoration(labelText: '10-Digit Mobile Number'),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: pinCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Tenant App Login PIN (Optional, min 6)',
+                        hintText: 'Leave blank or enter 6+ char PIN',
+                      ),
                     ),
                     const SizedBox(height: 10),
                     Row(
@@ -152,6 +161,11 @@ class CaretakerHomeScreen extends StatelessWidget {
                     ElevatedButton(
                       onPressed: () async {
                         if (nameCtrl.text.trim().isEmpty) return;
+                        final pinText = pinCtrl.text.trim();
+                        if (pinText.isNotEmpty && pinText.length < 6) {
+                          showSnack(ctx, 'App Login PIN must be at least 6 characters.', isError: true);
+                          return;
+                        }
                         Navigator.pop(ctx);
                         try {
                           await ctrl.checkInTenant(
@@ -163,11 +177,16 @@ class CaretakerHomeScreen extends StatelessWidget {
                             billingCycle: cycle,
                             graceDays: pgGrace,
                             joinDate: joinDate,
-                            initialPassword: phoneCtrl.text.trim().length >= 6 ? phoneCtrl.text.trim() : '123456',
+                            initialPassword: pinText.isNotEmpty ? pinText : null,
                           );
-                          if (context.mounted) showSnack(context, 'Tenant checked in!');
+                          if (context.mounted) {
+                            showSnack(
+                              context,
+                              pinText.isNotEmpty ? 'Tenant checked in & app login created!' : 'Tenant checked in!',
+                            );
+                          }
                         } catch (e) {
-                          if (context.mounted) showSnack(context, e.toString(), isError: true);
+                          if (context.mounted) showSnack(context, e.toString().replaceFirst('Exception: ', ''), isError: true);
                         }
                       },
                       child: const Text('Check-In Tenant'),

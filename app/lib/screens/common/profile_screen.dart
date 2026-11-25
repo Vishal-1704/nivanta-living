@@ -16,6 +16,11 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  String _memberRoleFilter = 'all'; // all, caretaker, tenant
+  String? _memberPropertyFilter;
+  String? _memberLocationFilter;
+  String _memberSearch = '';
+
   @override
   Widget build(BuildContext context) {
     final c = widget.ctrl;
@@ -169,9 +174,103 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         onPressed: () => _openInviteMemberSheet(context),
                       ),
                     ),
-                    ...c.members.where((m) => m.role != 'owner').map((m) {
-                      final assignedPg = m.assignedPropertyId != null
-                          ? c.properties.where((p) => p.id == m.assignedPropertyId).firstOrNull?.name
+                    if (c.members.any((m) => m.role != 'owner')) ...[
+                      const Divider(height: 1, color: AppTheme.surfaceBorder),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            TextField(
+                              onChanged: (v) => setState(() => _memberSearch = v),
+                              decoration: const InputDecoration(
+                                prefixIcon: Icon(Icons.search_rounded, size: 18),
+                                hintText: 'Filter logins by name, phone, PG or city...',
+                                isDense: true,
+                                contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: [
+                                  for (final r in [
+                                    ('all', 'All'),
+                                    ('caretaker', 'Caretakers'),
+                                    ('tenant', 'Tenants'),
+                                  ])
+                                    Padding(
+                                      padding: const EdgeInsets.only(right: 6),
+                                      child: ChoiceChip(
+                                        label: Text(r.$2, style: const TextStyle(fontSize: 11.5)),
+                                        selected: _memberRoleFilter == r.$1,
+                                        onSelected: (_) => setState(() => _memberRoleFilter = r.$1),
+                                      ),
+                                    ),
+                                  if (c.properties.map((p) => p.city.trim()).where((s) => s.isNotEmpty).toSet().length > 1)
+                                    ...c.properties
+                                        .map((p) => p.city.trim())
+                                        .where((s) => s.isNotEmpty)
+                                        .toSet()
+                                        .map((city) => Padding(
+                                              padding: const EdgeInsets.only(right: 6),
+                                              child: FilterChip(
+                                                label: Text(city, style: const TextStyle(fontSize: 11.5)),
+                                                selected: _memberLocationFilter == city,
+                                                onSelected: (sel) => setState(() {
+                                                  _memberLocationFilter = sel ? city : null;
+                                                  if (sel && _memberPropertyFilter != null) {
+                                                    final pCity = c.propertyCity(_memberPropertyFilter).trim().toLowerCase();
+                                                    if (pCity != city.toLowerCase()) _memberPropertyFilter = null;
+                                                  }
+                                                }),
+                                              ),
+                                            )),
+                                  if (c.properties.length > 1)
+                                    ...c.properties.map((p) => Padding(
+                                          padding: const EdgeInsets.only(right: 6),
+                                          child: FilterChip(
+                                            label: Text(p.name, style: const TextStyle(fontSize: 11.5)),
+                                            selected: _memberPropertyFilter == p.id,
+                                            onSelected: (sel) => setState(() => _memberPropertyFilter = sel ? p.id : null),
+                                          ),
+                                        )),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    ...c.members.where((m) {
+                      if (m.role == 'owner') return false;
+                      if (_memberRoleFilter != 'all' && m.role != _memberRoleFilter) return false;
+                      final activeTen = m.role == 'tenant'
+                          ? c.tenancies.where((t) => t.tenantUserId == m.userId && t.status != 'checked_out').firstOrNull
+                          : null;
+                      final effPropId = m.assignedPropertyId ?? activeTen?.propertyId;
+                      final effProp = c.propertyById(effPropId);
+                      if (_memberPropertyFilter != null && effPropId != _memberPropertyFilter) return false;
+                      if (_memberLocationFilter != null &&
+                          (effProp?.city.trim().toLowerCase() ?? '') != _memberLocationFilter!.toLowerCase()) {
+                        return false;
+                      }
+                      final mq = _memberSearch.trim().toLowerCase();
+                      if (mq.isNotEmpty) {
+                        final hay = '${m.fullName} ${m.phone} ${effProp?.name ?? ''} ${effProp?.city ?? ''} ${effPropId ?? ''}'
+                            .toLowerCase();
+                        if (!hay.contains(mq)) return false;
+                      }
+                      return true;
+                    }).map((m) {
+                      final activeTen = m.role == 'tenant'
+                          ? c.tenancies.where((t) => t.tenantUserId == m.userId && t.status != 'checked_out').firstOrNull
+                          : null;
+                      final effPropId = m.assignedPropertyId ?? activeTen?.propertyId;
+                      final effProp = c.propertyById(effPropId);
+                      final assignedPg = effProp != null
+                          ? (effProp.city.isNotEmpty ? '${effProp.name} · ${effProp.city}' : effProp.name)
                           : null;
                       final isCaretaker = m.role == 'caretaker';
                       return Column(
@@ -185,8 +284,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             subtitle: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Phone: ${m.phone}', style: const TextStyle(fontSize: 12)),
-                                if (isCaretaker) ...[
+                                Text(
+                                  activeTen != null
+                                      ? 'Phone: ${m.phone} · ${c.bedLabelById(activeTen.bedId)}'
+                                      : 'Phone: ${m.phone}',
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                                if (isCaretaker || assignedPg != null) ...[
                                   const SizedBox(height: 4),
                                   StatusPill(
                                     text: assignedPg != null ? 'PG: $assignedPg' : 'No PG Assigned',

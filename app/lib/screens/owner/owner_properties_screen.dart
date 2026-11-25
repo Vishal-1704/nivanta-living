@@ -17,6 +17,7 @@ class OwnerPropertiesScreen extends StatefulWidget {
 
 class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
   String? _selectedPropertyId;
+  String? _selectedLocation;
   int? _selectedFloor;
   String _bedFilter = 'all';
   String _searchQuery = '';
@@ -32,8 +33,10 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
 
   void _openFilterSheet(BuildContext context) {
     final c = widget.ctrl;
+    String? tempLoc = _selectedLocation;
     String? tempProp = _selectedPropertyId;
     String tempBed = _bedFilter;
+    final locations = c.properties.map((p) => p.city.trim()).where((s) => s.isNotEmpty).toSet().toList()..sort();
 
     showModalBottomSheet(
       context: context,
@@ -41,98 +44,135 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setS) => SafeArea(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.78),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('Filter Rooms', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-                      TextButton(
-                        onPressed: () => setS(() {
-                          tempProp = null;
-                          tempBed = 'all';
-                        }),
-                        child: const Text('Reset'),
-                      ),
-                    ],
-                  ),
-                  Flexible(
-                    child: SingleChildScrollView(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (c.properties.length > 1) ...[
-                            const SizedBox(height: 8),
-                            const Text('Property',
+        builder: (ctx, setS) {
+          final visibleProps = tempLoc == null
+              ? c.properties
+              : c.properties.where((p) => p.city.trim().toLowerCase() == tempLoc!.toLowerCase()).toList();
+          return SafeArea(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.78),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Filter Rooms', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                        TextButton(
+                          onPressed: () => setS(() {
+                            tempLoc = null;
+                            tempProp = null;
+                            tempBed = 'all';
+                          }),
+                          child: const Text('Reset'),
+                        ),
+                      ],
+                    ),
+                    Flexible(
+                      child: SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (locations.length > 1) ...[
+                              const SizedBox(height: 8),
+                              const Text('Location / City',
+                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
+                              const SizedBox(height: 6),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  ChoiceChip(
+                                    label: const Text('All Locations'),
+                                    selected: tempLoc == null,
+                                    onSelected: (_) => setS(() => tempLoc = null),
+                                  ),
+                                  ...locations.map((loc) => ChoiceChip(
+                                        label: Text(loc),
+                                        selected: tempLoc == loc,
+                                        onSelected: (_) => setS(() {
+                                          tempLoc = loc;
+                                          if (tempProp != null &&
+                                              c.propertyById(tempProp)?.city.trim().toLowerCase() != loc.toLowerCase()) {
+                                            tempProp = null;
+                                          }
+                                        }),
+                                      )),
+                                ],
+                              ),
+                            ],
+                            if (visibleProps.length > 1 || (visibleProps.isNotEmpty && tempLoc != null)) ...[
+                              const SizedBox(height: 12),
+                              const Text('Property',
+                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
+                              const SizedBox(height: 6),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  ChoiceChip(
+                                    label: const Text('All Properties'),
+                                    selected: tempProp == null,
+                                    onSelected: (_) => setS(() => tempProp = null),
+                                  ),
+                                  ...visibleProps.map((p) => ChoiceChip(
+                                        label: Text(p.city.isNotEmpty ? '${p.name} · ${p.city}' : p.name),
+                                        selected: tempProp == p.id,
+                                        onSelected: (_) => setS(() => tempProp = p.id),
+                                      )),
+                                ],
+                              ),
+                            ],
+                            const SizedBox(height: 14),
+                            const Text('Room / Bed Availability',
                                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
                             const SizedBox(height: 6),
                             Wrap(
                               spacing: 8,
                               runSpacing: 8,
                               children: [
-                                ChoiceChip(
-                                  label: const Text('All Properties'),
-                                  selected: tempProp == null,
-                                  onSelected: (_) => setS(() => tempProp = null),
-                                ),
-                                ...c.properties.map((p) => ChoiceChip(
-                                      label: Text(p.name),
-                                      selected: tempProp == p.id,
-                                      onSelected: (_) => setS(() => tempProp = p.id),
-                                    )),
+                                for (final f in [
+                                  ('all', 'All Rooms'),
+                                  ('vacant', 'Has Vacant Bed'),
+                                  ('occupied', 'Occupied'),
+                                  ('notice', 'On Notice'),
+                                ])
+                                  ChoiceChip(
+                                    label: Text(f.$2),
+                                    selected: tempBed == f.$1,
+                                    onSelected: (_) => setS(() => tempBed = f.$1),
+                                  ),
                               ],
                             ),
+                            const SizedBox(height: 12),
                           ],
-                          const SizedBox(height: 14),
-                          const Text('Room / Bed Availability',
-                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
-                          const SizedBox(height: 6),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              for (final f in [
-                                ('all', 'All Rooms'),
-                                ('vacant', 'Has Vacant Bed'),
-                                ('occupied', 'Occupied'),
-                                ('notice', 'On Notice'),
-                              ])
-                                ChoiceChip(
-                                  label: Text(f.$2),
-                                  selected: tempBed == f.$1,
-                                  onSelected: (_) => setS(() => tempBed = f.$1),
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                        ],
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  ElevatedButton(
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      setState(() {
-                        if (_selectedPropertyId != tempProp) _selectedFloor = null;
-                        _selectedPropertyId = tempProp;
-                        _bedFilter = tempBed;
-                      });
-                    },
-                    child: const Text('Apply Filter'),
-                  ),
-                ],
+                    const SizedBox(height: 10),
+                    ElevatedButton(
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        setState(() {
+                          if (_selectedLocation != tempLoc || _selectedPropertyId != tempProp) {
+                            _selectedFloor = null;
+                          }
+                          _selectedLocation = tempLoc;
+                          _selectedPropertyId = tempProp;
+                          _bedFilter = tempBed;
+                        });
+                      },
+                      child: const Text('Apply Filter'),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
@@ -429,6 +469,77 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
     );
   }
 
+  void _openEnableTenantLoginSheet(PgTenancy ten) {
+    final c = widget.ctrl;
+    final pinCtrl = TextEditingController();
+    final emailCtrl = TextEditingController();
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Enable App Login · ${ten.tenantName}',
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 4),
+                Text(
+                  'Mobile Login ID: ${ten.tenantPhone} · ${c.propertyName(ten.propertyId)}',
+                  style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: pinCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Set Tenant Login PIN / Password (min 6 chars)',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: emailCtrl,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: InputDecoration(labelText: c.t('email_optional')),
+                ),
+                const SizedBox(height: 14),
+                ElevatedButton(
+                  onPressed: () async {
+                    final pin = pinCtrl.text.trim();
+                    if (pin.length < 6) {
+                      showSnack(ctx, 'Enter at least 6 characters for PIN/password.', isError: true);
+                      return;
+                    }
+                    Navigator.pop(ctx);
+                    try {
+                      await c.enableTenantLogin(tenancy: ten, password: pin, email: emailCtrl.text);
+                      if (mounted) {
+                        showSnack(context, 'Tenant app login created & linked!');
+                        c.shareOnWhatsApp(
+                          phone: ten.tenantPhone,
+                          message:
+                              'Namaste ${ten.tenantName}, your ${c.brand.appName} Resident App login is ready.\nMobile: ${ten.tenantPhone}\nPIN: $pin\nSign in to view rent, meter photos & UPI receipts.',
+                        );
+                      }
+                    } catch (e) {
+                      if (mounted) showSnack(context, e.toString().replaceFirst('Exception: ', ''), isError: true);
+                    }
+                  },
+                  child: const Text('Create Login & Share on WhatsApp'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   void _openTenantInspectorSheet(PgTenancy ten) {
     final c = widget.ctrl;
     final rentCtrl = TextEditingController(text: ten.monthlyRent.toStringAsFixed(0));
@@ -465,6 +576,14 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                   ),
                   Text('Phone: ${ten.tenantPhone} · ${c.bedLabelById(ten.bedId)}',
                       style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                  const SizedBox(height: 6),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: StatusPill(
+                      text: ten.tenantUserId != null ? 'Resident App Login: Active ✓' : 'Resident App Login: Not Enabled',
+                      color: ten.tenantUserId != null ? AppTheme.success : AppTheme.warning,
+                    ),
+                  ),
                   const SizedBox(height: 14),
                   TextField(
                     controller: rentCtrl,
@@ -529,6 +648,15 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
+                      if (ten.tenantUserId == null)
+                        OutlinedButton.icon(
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            _openEnableTenantLoginSheet(ten);
+                          },
+                          icon: const Icon(Icons.key_rounded, size: 16),
+                          label: const Text('Enable App Login'),
+                        ),
                       OutlinedButton.icon(
                         onPressed: () {
                           c.shareOnWhatsApp(
@@ -753,19 +881,30 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
   Widget build(BuildContext context) {
     final c = widget.ctrl;
     final primary = c.brand.primaryColor;
-    final propRooms = _selectedPropertyId == null
-        ? c.rooms
-        : c.rooms.where((r) => r.propertyId == _selectedPropertyId).toList();
+    final propRooms = c.rooms.where((r) {
+      if (_selectedPropertyId != null && r.propertyId != _selectedPropertyId) return false;
+      if (_selectedLocation != null) {
+        final city = c.propertyCity(r.propertyId).trim().toLowerCase();
+        if (city != _selectedLocation!.trim().toLowerCase()) return false;
+      }
+      return true;
+    }).toList();
     final floors = propRooms.map((r) => r.floorNo).toSet().toList()..sort();
     final heldBedIds = c.leads.where((l) => l.stage == 'token_hold' && l.heldBedId != null).map((l) => l.heldBedId!).toSet();
     final q = _searchQuery.trim().toLowerCase();
-    final activeFilters = (_selectedPropertyId != null ? 1 : 0) + (_bedFilter != 'all' ? 1 : 0);
+    final activeFilters =
+        (_selectedLocation != null ? 1 : 0) + (_selectedPropertyId != null ? 1 : 0) + (_bedFilter != 'all' ? 1 : 0);
 
     final filteredRooms = propRooms.where((r) {
       if (_selectedFloor != null && r.floorNo != _selectedFloor) return false;
       final rBeds = c.beds.where((b) => b.roomId == r.id);
       if (q.isNotEmpty) {
-        final roomMatch = r.roomNo.toLowerCase().contains(q) || c.propertyName(r.propertyId).toLowerCase().contains(q);
+        final prop = c.propertyById(r.propertyId);
+        final roomMatch = r.roomNo.toLowerCase().contains(q) ||
+            (prop?.name.toLowerCase().contains(q) ?? false) ||
+            (prop?.city.toLowerCase().contains(q) ?? false) ||
+            (prop?.address.toLowerCase().contains(q) ?? false) ||
+            r.propertyId.toLowerCase().contains(q);
         final tenMatch = rBeds.any((b) => (c.activeTenancyForBed(b.id)?.tenantName.toLowerCase().contains(q) ?? false));
         if (!roomMatch && !tenMatch) return false;
       }
@@ -902,16 +1041,21 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
                           child: Row(
                             children: [
-                              Text(
-                                [
-                                  if (_selectedPropertyId != null) c.propertyName(_selectedPropertyId!),
-                                  if (_bedFilter != 'all') 'Status: ${_bedFilter[0].toUpperCase()}${_bedFilter.substring(1)}',
-                                ].join(' · '),
-                                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: primary),
+                              Expanded(
+                                child: Text(
+                                  [
+                                    if (_selectedLocation != null) 'City: $_selectedLocation',
+                                    if (_selectedPropertyId != null) c.propertyName(_selectedPropertyId!),
+                                    if (_bedFilter != 'all') 'Status: ${_bedFilter[0].toUpperCase()}${_bedFilter.substring(1)}',
+                                  ].join(' · '),
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: primary),
+                                ),
                               ),
-                              const Spacer(),
+                              const SizedBox(width: 8),
                               InkWell(
                                 onTap: () => setState(() {
+                                  _selectedLocation = null;
                                   _selectedPropertyId = null;
                                   _bedFilter = 'all';
                                 }),

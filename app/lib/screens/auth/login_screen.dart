@@ -305,6 +305,20 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                               ),
                             ),
+                          if (!isSignUp)
+                            Container(
+                              margin: const EdgeInsets.only(top: 6),
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: AppTheme.daylightCanvas,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: AppTheme.surfaceBorder),
+                              ),
+                              child: const Text(
+                                'Caretakers & Tenants: Use "Sign In" with your 10-digit mobile number and PIN shared by your PG.',
+                                style: TextStyle(fontSize: 11.5, color: AppTheme.textSecondary, height: 1.35),
+                              ),
+                            ),
                         ],
                       ),
                     ),
