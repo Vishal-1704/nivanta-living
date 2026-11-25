@@ -60,16 +60,17 @@ class _NivantaAppState extends State<NivantaApp> with WidgetsBindingObserver {
       animation: ctrl,
       builder: (context, _) {
         Widget home;
-        if (ctrl.currentUser == null || !ctrl.brand.isSupabaseConfigured) {
+        final isLoggedIn = ctrl.currentUser != null || ctrl.hasCachedSession;
+        if (!isLoggedIn || !ctrl.brand.isSupabaseConfigured) {
           home = LoginScreen(ctrl: ctrl);
-        } else if (!ctrl.hasLoadedWorkspaceOnce && (ctrl.loading || !ctrl.isOnline)) {
-          // Zomato-style skeleton when cold-booting offline or while initial server load runs
+        } else if (ctrl.needsOrgSetup) {
+          home = OwnerSetupWizard(ctrl: ctrl);
+        } else if (!ctrl.hasLoadedWorkspaceOnce) {
+          // Zomato-style skeleton while cold-booting offline or awaiting first server sync
           home = Scaffold(
             backgroundColor: AppTheme.daylightCanvas,
             body: OfflineSkeletonView(ctrl: ctrl),
           );
-        } else if (ctrl.needsOrgSetup) {
-          home = OwnerSetupWizard(ctrl: ctrl);
         } else if (ctrl.role == 'owner') {
           home = OwnerShell(ctrl: ctrl);
         } else if (ctrl.role == 'caretaker') {

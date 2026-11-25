@@ -459,7 +459,7 @@ class _OfflineSkeletonViewState extends State<OfflineSkeletonView> with SingleTi
                 _box(double.infinity, 74, radius: 16),
                 const SizedBox(height: 10),
                 _box(double.infinity, 74, radius: 16),
-                if (c.currentUser != null) ...[
+                if (c.currentUser != null || c.hasCachedSession) ...[
                   const SizedBox(height: 18),
                   TextButton.icon(
                     onPressed: c.signOut,

@@ -34,9 +34,14 @@ class AppController extends ChangeNotifier {
   String? errorMessage;
 
   static const _outboxPrefKey = 'nivanta_offline_outbox_v1';
+  static const _sessionBackupPrefKey = 'nivanta_session_backup_v1';
   List<Map<String, dynamic>> _outbox = [];
   int get pendingOutboxCount => _outbox.length;
   Timer? _heartbeatTimer;
+  StreamSubscription<AuthState>? _authSub;
+  bool _explicitSignOut = false;
+  bool hasCachedSession = false;
+  String? _savedRefreshToken;
 
   // Session & role
   User? currentUser;
@@ -94,11 +99,38 @@ class AppController extends ChangeNotifier {
       return;
     }
 
+    await _restoreSessionBackup();
+
+    _authSub?.cancel();
+    _authSub = _sb.auth.onAuthStateChange.listen((data) {
+      final event = data.event;
+      final session = data.session;
+      if (session != null) {
+        _explicitSignOut = false;
+        currentUser = session.user;
+        hasCachedSession = true;
+        unawaited(_saveSessionBackup(session: session));
+        notifyListeners();
+      } else if (event == AuthChangeEvent.signedOut) {
+        if (_explicitSignOut) {
+          currentUser = null;
+          hasCachedSession = false;
+          notifyListeners();
+        } else if (_savedRefreshToken != null && _savedRefreshToken!.isNotEmpty) {
+          // Keep user logged in across transient session drops (only Logout clears session)
+          hasCachedSession = true;
+          unawaited(_ensureFreshSession());
+          notifyListeners();
+        }
+      }
+    });
+
     _startHeartbeat();
     await pingServer();
+    await _ensureFreshSession();
 
-    currentUser = _sb.auth.currentUser;
-    if (currentUser != null) {
+    currentUser = _sb.auth.currentUser ?? currentUser;
+    if (currentUser != null || hasCachedSession) {
       await loadWorkspace();
       if (isOnline && _outbox.isNotEmpty) {
         await flushOutbox();
@@ -108,8 +140,99 @@ class AppController extends ChangeNotifier {
     }
   }
 
+  Future<void> _restoreSessionBackup() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_sessionBackupPrefKey);
+    if (raw == null || raw.isEmpty) return;
+    try {
+      final map = (jsonDecode(raw) as Map).cast<String, dynamic>();
+      final rt = map['refresh_token'] as String?;
+      final uid = map['user_id'] as String?;
+      if ((rt != null && rt.isNotEmpty) || (uid != null && uid.isNotEmpty)) {
+        _savedRefreshToken = rt;
+        hasCachedSession = true;
+        if (role.isEmpty) role = (map['role'] ?? '') as String;
+        assignedPropertyId ??= map['assigned_property_id'] as String?;
+        if (userFullName.isEmpty) userFullName = (map['full_name'] ?? '') as String;
+        if (userPhone.isEmpty) userPhone = (map['phone'] ?? '') as String;
+        if (userRecoveryEmail.isEmpty) userRecoveryEmail = (map['recovery_email'] ?? '') as String;
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _saveSessionBackup({Session? session}) async {
+    if (_explicitSignOut) return;
+    final sess = session ?? _sb.auth.currentSession;
+    final uid = sess?.user.id ?? currentUser?.id;
+    final rt = sess?.refreshToken ?? _savedRefreshToken;
+    if (uid == null && (rt == null || rt.isEmpty)) return;
+    _savedRefreshToken = rt;
+    hasCachedSession = true;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _sessionBackupPrefKey,
+      jsonEncode({
+        'refresh_token': rt ?? '',
+        'user_id': uid ?? '',
+        'role': role,
+        'org_id': org?.id ?? '',
+        'assigned_property_id': assignedPropertyId,
+        'full_name': userFullName,
+        'phone': userPhone,
+        'recovery_email': userRecoveryEmail,
+      }),
+    );
+  }
+
+  bool _isRevokedAuthError(AuthException e) {
+    final msg = e.message.toLowerCase();
+    return msg.contains('invalid_grant') ||
+        msg.contains('refresh_token_not_found') ||
+        msg.contains('invalid refresh token') ||
+        msg.contains('user_not_found') ||
+        msg.contains('user from sub claim in jwt does not exist');
+  }
+
+  Future<void> _ensureFreshSession() async {
+    if (!brand.isSupabaseConfigured || _explicitSignOut) return;
+    try {
+      final sess = _sb.auth.currentSession;
+      if (sess == null) {
+        if (_savedRefreshToken != null && _savedRefreshToken!.isNotEmpty) {
+          final res = await _sb.auth.setSession(_savedRefreshToken!);
+          if (res.session != null) {
+            currentUser = res.user;
+            await _saveSessionBackup(session: res.session);
+            isOnline = true;
+          }
+        }
+      } else if (sess.isExpired) {
+        final res = await _sb.auth.refreshSession();
+        if (res.session != null) {
+          currentUser = res.user;
+          await _saveSessionBackup(session: res.session);
+          isOnline = true;
+        }
+      } else {
+        currentUser = sess.user;
+        await _saveSessionBackup(session: sess);
+      }
+    } on AuthException catch (e) {
+      if (_isRevokedAuthError(e)) {
+        await signOut();
+      } else if (_isNetworkError(e)) {
+        isOnline = false;
+      }
+    } catch (e) {
+      if (_isNetworkError(e)) {
+        isOnline = false;
+      }
+    }
+  }
+
   @override
   void dispose() {
+    _authSub?.cancel();
     _heartbeatTimer?.cancel();
     super.dispose();
   }
@@ -119,10 +242,13 @@ class AppController extends ChangeNotifier {
     _heartbeatTimer = Timer.periodic(const Duration(seconds: 20), (_) async {
       final wasOffline = !isOnline;
       final ok = await pingServer();
-      if (ok && (wasOffline || _outbox.isNotEmpty) && currentUser != null) {
-        await flushOutbox();
-        if (wasOffline) {
-          await loadWorkspace(quiet: true);
+      if (ok && (currentUser != null || hasCachedSession)) {
+        await _ensureFreshSession();
+        if (wasOffline || _outbox.isNotEmpty || !hasLoadedWorkspaceOnce) {
+          await flushOutbox();
+          if (wasOffline || !hasLoadedWorkspaceOnce) {
+            await loadWorkspace(quiet: true);
+          }
         }
       }
     });
@@ -131,7 +257,8 @@ class AppController extends ChangeNotifier {
   Future<void> onAppResumed() async {
     if (!brand.isSupabaseConfigured) return;
     final ok = await pingServer();
-    if (ok && currentUser != null) {
+    if (ok && (currentUser != null || hasCachedSession)) {
+      await _ensureFreshSession();
       await flushOutbox();
       await loadWorkspace(quiet: true);
     }
@@ -330,10 +457,12 @@ class AppController extends ChangeNotifier {
 
   Future<void> signIn(String identifier, String password) async {
     await _runGuarded(() async {
+      _explicitSignOut = false;
       final cleanId = identifier.trim();
       if (cleanId.contains('@')) {
         final res = await _sb.auth.signInWithPassword(email: cleanId, password: password);
         currentUser = res.user;
+        if (res.session != null) await _saveSessionBackup(session: res.session);
       } else {
         final resp = await _sb.functions.invoke(
           'auth-phone-login',
@@ -348,6 +477,7 @@ class AppController extends ChangeNotifier {
         if (refreshToken == null) throw Exception('Invalid session returned');
         final authRes = await _sb.auth.setSession(refreshToken);
         currentUser = authRes.user;
+        await _saveSessionBackup(session: authRes.session);
       }
       await loadWorkspace();
     });
@@ -407,7 +537,14 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> signOut() async {
-    await _sb.auth.signOut();
+    _explicitSignOut = true;
+    hasCachedSession = false;
+    _savedRefreshToken = null;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_sessionBackupPrefKey);
+    try {
+      await _sb.auth.signOut();
+    } catch (_) {}
     currentUser = null;
     org = null;
     role = '';
@@ -441,9 +578,10 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> loadWorkspace({bool quiet = false}) async {
-    final uid = _sb.auth.currentUser?.id;
+    await _ensureFreshSession();
+    final uid = _sb.auth.currentUser?.id ?? currentUser?.id;
     if (uid == null) return;
-    currentUser = _sb.auth.currentUser;
+    currentUser = _sb.auth.currentUser ?? currentUser;
     if (!quiet) {
       loading = true;
       caretakerUnassigned = false;
@@ -467,7 +605,10 @@ class AppController extends ChangeNotifier {
 
       final memRows = boot[1] as List;
       if (memRows.isEmpty) {
-        needsOrgSetup = true;
+        final activeSess = _sb.auth.currentSession;
+        if (activeSess != null && !activeSess.isExpired && !hasLoadedWorkspaceOnce) {
+          needsOrgSetup = true;
+        }
         loading = false;
         notifyListeners();
         return;
@@ -605,6 +746,7 @@ class AppController extends ChangeNotifier {
       }
       isOnline = true;
       hasLoadedWorkspaceOnce = true;
+      await _saveSessionBackup();
     } catch (e) {
       if (_isNetworkError(e)) isOnline = false;
       errorMessage = e.toString();
