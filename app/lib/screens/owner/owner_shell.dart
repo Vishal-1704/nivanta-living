@@ -27,7 +27,9 @@ class _OwnerShellState extends State<OwnerShell> {
     }
 
     final pendingApprovals = c.payments.where((p) => p.status == 'pending_verification').length +
-        c.meterReadings.where((m) => m.status == 'pending_owner').length;
+        c.meterReadings.where((m) => m.status == 'pending_owner').length +
+        c.settlements.where((s) => s.status == 'pending_owner').length +
+        c.roomTransfers.where((t) => t.status == 'pending').length;
 
     final pages = [
       OwnerHomeScreen(
@@ -43,7 +45,7 @@ class _OwnerShellState extends State<OwnerShell> {
     return Scaffold(
       appBar: BrandAppBar(
         ctrl: c,
-        subtitle: c.t('owner_mode'),
+        subtitle: c.properties.isNotEmpty ? '${c.properties.length} Properties · Owner' : 'Owner View',
       ),
       body: c.loading
           ? const Center(child: CircularProgressIndicator())

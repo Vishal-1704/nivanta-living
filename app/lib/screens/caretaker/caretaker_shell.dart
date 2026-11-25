@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../../core/app_controller.dart';
-import '../../core/theme.dart';
 import '../../widgets/common_widgets.dart';
 import 'caretaker_cash_screen.dart';
 import 'caretaker_home_screen.dart';
@@ -37,32 +36,23 @@ class _CaretakerShellState extends State<CaretakerShell> {
     return Scaffold(
       appBar: BrandAppBar(
         ctrl: c,
-        subtitle: c.t('ground_ops_mode'),
+        subtitle: 'Ground Ops',
+        showProfileAction: !widget.isOwnerOverride,
         extraActions: widget.isOwnerOverride
             ? [
-                InkWell(
-                  onTap: () => c.setOwnerGroundOps(false),
-                  borderRadius: BorderRadius.circular(999),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: AppTheme.obsidian,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.arrow_back_rounded, size: 13, color: Colors.white),
-                        const SizedBox(width: 4),
-                        Text(
-                          c.t('back_to_owner'),
-                          style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800),
-                        ),
-                      ],
-                    ),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    foregroundColor: c.brand.primaryColor,
+                    side: BorderSide(color: c.brand.primaryColor.withValues(alpha: 0.5)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
+                  onPressed: () => c.setOwnerGroundOps(false),
+                  icon: const Icon(Icons.arrow_back_rounded, size: 15),
+                  label: const Text('Owner', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 4),
               ]
             : null,
       ),

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/app_controller.dart';
-import '../../core/l10n.dart';
+import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../widgets/common_widgets.dart';
 
@@ -10,51 +10,165 @@ class CaretakerHomeScreen extends StatelessWidget {
 
   const CaretakerHomeScreen({super.key, required this.ctrl, required this.onJumpTab});
 
+  void _openQuickCheckInSheet(BuildContext context) {
+    final vacantBeds = ctrl.beds.where((b) => b.status == 'vacant').toList();
+    if (vacantBeds.isEmpty) {
+      showSnack(context, 'No vacant beds available right now.');
+      return;
+    }
+    PgBed selectedBed = vacantBeds.first;
+    final nameCtrl = TextEditingController();
+    final phoneCtrl = TextEditingController();
+    final rentCtrl = TextEditingController();
+    final depCtrl = TextEditingController();
+
+    void syncDefaults(PgBed b) {
+      final room = ctrl.rooms.firstWhere((r) => r.id == b.roomId, orElse: () => ctrl.rooms.first);
+      rentCtrl.text = room.defaultRent.toStringAsFixed(0);
+      depCtrl.text = room.defaultRent.toStringAsFixed(0);
+    }
+
+    syncDefaults(selectedBed);
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => Padding(
+          padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('Quick Tenant Check-In', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<PgBed>(
+                  initialValue: selectedBed,
+                  isExpanded: true,
+                  items: vacantBeds
+                      .map((b) => DropdownMenuItem(
+                            value: b,
+                            child: Text(ctrl.bedLabelById(b.id), overflow: TextOverflow.ellipsis),
+                          ))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) {
+                      setS(() {
+                        selectedBed = v;
+                        syncDefaults(v);
+                      });
+                    }
+                  },
+                  decoration: const InputDecoration(labelText: 'Select Vacant Bed'),
+                ),
+                const SizedBox(height: 10),
+                TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Tenant Name')),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: phoneCtrl,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(labelText: '10-Digit Mobile Number'),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: rentCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'Rent (₹/mo)'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: depCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'Deposit (₹)'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                ElevatedButton(
+                  onPressed: () async {
+                    if (nameCtrl.text.trim().isEmpty) return;
+                    Navigator.pop(ctx);
+                    try {
+                      await ctrl.checkInTenant(
+                        bed: selectedBed,
+                        tenantName: nameCtrl.text,
+                        tenantPhone: phoneCtrl.text,
+                        monthlyRent: double.tryParse(rentCtrl.text) ?? 8500,
+                        securityDeposit: double.tryParse(depCtrl.text) ?? 8500,
+                        billingCycle: 'first_to_first',
+                        graceDays: 7,
+                        initialPassword: phoneCtrl.text.trim().length >= 6 ? phoneCtrl.text.trim() : '123456',
+                      );
+                      if (context.mounted) showSnack(context, 'Tenant checked in!');
+                    } catch (e) {
+                      if (context.mounted) showSnack(context, e.toString(), isError: true);
+                    }
+                  },
+                  child: const Text('Check-In Tenant'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final openComp = ctrl.complaints.where((k) => k.status != 'resolved').length;
     final breached = ctrl.complaints.where((k) => k.isSlaBreached).length;
     final expectedVisitors = ctrl.visitors.where((v) => v.status == 'expected').length;
     final cashInHand = ctrl.cashInHandForProperty(ctrl.assignedPropertyId);
+    final primary = ctrl.brand.primaryColor;
 
     return RefreshIndicator(
       onRefresh: ctrl.loadWorkspace,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
-          // Daylight Enterprise Shift Card
+          // 1. Clean Daylight Cash Custody Card
           Container(
             padding: const EdgeInsets.all(18),
-            decoration: AppTheme.obsidianMetalCard(ctrl.brand.primaryColor),
+            decoration: AppTheme.obsidianMetalCard(primary),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      ctrl.t('ground_ops_mode').toUpperCase(),
-                      style: const TextStyle(
+                    const Text(
+                      'TODAY\'S WORK PAD',
+                      style: TextStyle(
                         color: AppTheme.textSecondary,
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        letterSpacing: 0.6,
+                        letterSpacing: 0.5,
                       ),
                     ),
-                    StatusPill(text: '${ctrl.rooms.length} ROOMS', color: ctrl.brand.primaryColor),
+                    StatusPill(text: '${ctrl.rooms.length} Rooms', color: primary),
                   ],
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  ctrl.t('cash_in_hand'),
-                  style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12, fontWeight: FontWeight.w400),
+                const Text(
+                  'Cash Held with You',
+                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   inrFormat.format(cashInHand),
                   style: const TextStyle(
                     color: AppTheme.textPrimary,
-                    fontSize: 24,
+                    fontSize: 26,
                     fontWeight: FontWeight.w700,
                     fontFeatures: [FontFeature.tabularFigures()],
                   ),
@@ -65,12 +179,13 @@ class CaretakerHomeScreen extends StatelessWidget {
                     Expanded(
                       child: FilledButton.icon(
                         style: FilledButton.styleFrom(
-                          backgroundColor: ctrl.brand.primaryColor,
+                          backgroundColor: primary,
                           foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 10),
                         ),
                         onPressed: () => onJumpTab(1),
-                        icon: const Icon(Icons.camera_alt_rounded, size: 16),
-                        label: Text(ctrl.t('tab_meters')),
+                        icon: const Icon(Icons.camera_alt_outlined, size: 16),
+                        label: const Text('Snap Meter', maxLines: 1, style: TextStyle(fontSize: 12.5)),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -79,11 +194,12 @@ class CaretakerHomeScreen extends StatelessWidget {
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppTheme.textPrimary,
                           side: const BorderSide(color: AppTheme.surfaceBorder),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         ),
                         onPressed: () => onJumpTab(2),
-                        icon: const Icon(Icons.add_card_rounded, size: 16),
-                        label: Text(ctrl.t('tab_cash')),
+                        icon: const Icon(Icons.currency_rupee_rounded, size: 16),
+                        label: const Text('Record Cash', maxLines: 1, style: TextStyle(fontSize: 12.5)),
                       ),
                     ),
                   ],
@@ -93,87 +209,159 @@ class CaretakerHomeScreen extends StatelessWidget {
           ),
           const SizedBox(height: 14),
 
-          // 2x2 Bento Quick-Action Tiles
+          // 2. 4 Big Thumb-Friendly Action Cards (Faster than Paper Register!)
+          const Text(
+            'Quick Actions',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
+          ),
+          const SizedBox(height: 8),
           GridView.count(
             crossAxisCount: 2,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: 10,
             crossAxisSpacing: 10,
-            childAspectRatio: 1.6,
+            childAspectRatio: 1.65,
             children: [
-              KpiCard(
-                label: ctrl.t('tab_complaints'),
-                value: '$openComp ($breached SLA)',
-                color: openComp > 0 ? AppTheme.danger : AppTheme.success,
-                icon: Icons.build_rounded,
+              _WorkTile(
+                icon: Icons.person_add_alt_1_rounded,
+                color: primary,
+                title: 'New Check-In',
+                subtitle: '${ctrl.beds.where((b) => b.status == 'vacant').length} vacant beds',
+                onTap: () => _openQuickCheckInSheet(context),
               ),
-              KpiCard(
-                label: ctrl.t('visitor_register'),
-                value: '$expectedVisitors Expected',
+              _WorkTile(
+                icon: Icons.electric_meter_rounded,
                 color: AppTheme.info,
-                icon: Icons.badge_rounded,
+                title: 'Meter Reading',
+                subtitle: '${ctrl.rooms.length} rooms tracked',
+                onTap: () => onJumpTab(1),
+              ),
+              _WorkTile(
+                icon: Icons.payments_outlined,
+                color: AppTheme.success,
+                title: 'Cash & Expense',
+                subtitle: 'Log rent or bill',
+                onTap: () => onJumpTab(2),
+              ),
+              _WorkTile(
+                icon: Icons.build_rounded,
+                color: openComp > 0 ? AppTheme.danger : AppTheme.textSecondary,
+                title: 'Issues & Visitors',
+                subtitle: '$openComp open · $expectedVisitors guests',
+                onTap: () => onJumpTab(3),
               ),
             ],
           ),
 
-          const SizedBox(height: 16),
-          Text(
-            ctrl.t('tab_tasks'),
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
-          ),
-          const SizedBox(height: 8),
-          Card(
-            child: Column(
-              children: [
-                ListTile(
-                  leading: Icon(Icons.electric_meter_rounded, color: ctrl.brand.primaryColor),
-                  title: Text(ctrl.t('submit_for_owner'), style: const TextStyle(fontWeight: FontWeight.w800)),
-                  subtitle: Text('${ctrl.rooms.length} rooms tracked with photo proof'),
-                  trailing: const Icon(Icons.north_east_rounded, size: 18),
-                  onTap: () => onJumpTab(1),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: KpiCard(
+                  label: 'Open Issues',
+                  value: '$openComp ($breached SLA)',
+                  color: openComp > 0 ? AppTheme.danger : AppTheme.success,
+                  icon: Icons.build_rounded,
                 ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.payments_outlined, color: AppTheme.success),
-                  title: Text('${ctrl.t('log_cash_rent')} / ${ctrl.t('log_expense')}',
-                      style: const TextStyle(fontWeight: FontWeight.w800)),
-                  trailing: const Icon(Icons.north_east_rounded, size: 18),
-                  onTap: () => onJumpTab(2),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: KpiCard(
+                  label: 'Expected Guests',
+                  value: '$expectedVisitors Today',
+                  color: AppTheme.info,
+                  icon: Icons.badge_rounded,
                 ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.people_outline_rounded, color: AppTheme.warning),
-                  title: Text('${ctrl.t('visitor_register')} ($expectedVisitors)',
-                      style: const TextStyle(fontWeight: FontWeight.w800)),
-                  trailing: const Icon(Icons.north_east_rounded, size: 18),
-                  onTap: () => onJumpTab(3),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
 
-          const SizedBox(height: 16),
-          Text(
-            ctrl.lang == AppLang.hi ? 'हाल की मीटर रीडिंग' : 'Recent Sub-Meter Submissions',
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
-          ),
-          const SizedBox(height: 8),
-          ...ctrl.meterReadings.take(6).map((m) => Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Card(
-                  child: ListTile(
-                    title: Text('${ctrl.roomLabel(m.roomId)} · ${m.units.toStringAsFixed(0)} kWh',
-                        style: const TextStyle(fontWeight: FontWeight.w800)),
-                    subtitle: Text('${inrFormat.format(m.perTenantShare)}/bed (${m.occupiedCount} occupied)'),
-                    trailing: StatusPill(
-                      text: m.status == 'published' ? 'Published ✓' : 'Pending Owner',
-                      color: m.status == 'published' ? AppTheme.success : AppTheme.warning,
+          if (ctrl.meterReadings.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            const Text(
+              'Recent Meter Submissions',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
+            ),
+            const SizedBox(height: 8),
+            ...ctrl.meterReadings.take(5).map((m) => Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Card(
+                    child: ListTile(
+                      title: Text(
+                        '${ctrl.roomLabel(m.roomId)} · ${m.units.toStringAsFixed(0)} kWh',
+                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                      ),
+                      subtitle: Text(
+                        '${inrFormat.format(m.perTenantShare)}/bed (${m.occupiedCount} occupied)',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      trailing: StatusPill(
+                        text: m.status == 'published' ? 'Published ✓' : 'Pending Owner',
+                        color: m.status == 'published' ? AppTheme.success : AppTheme.warning,
+                      ),
                     ),
                   ),
-                ),
-              )),
+                )),
+          ],
         ],
+      ),
+    );
+  }
+}
+
+class _WorkTile extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  const _WorkTile({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              CircleAvatar(
+                radius: 16,
+                backgroundColor: color.withValues(alpha: 0.12),
+                child: Icon(icon, size: 17, color: color),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: AppTheme.textPrimary),
+                  ),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

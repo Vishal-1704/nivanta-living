@@ -230,7 +230,7 @@ class TenantMoreScreen extends StatelessWidget {
               const Divider(height: 1),
               ListTile(
                 leading: const Icon(Icons.email_outlined),
-                title: Text(ctrl.t('update_email'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                title: Text(ctrl.t('update_email'), style: const TextStyle(fontWeight: FontWeight.w600)),
                 subtitle: Text(ctrl.userRecoveryEmail.isEmpty ? 'Not set' : ctrl.userRecoveryEmail),
                 onTap: () {
                   final emCtrl = TextEditingController(text: ctrl.userRecoveryEmail);
@@ -253,6 +253,12 @@ class TenantMoreScreen extends StatelessWidget {
                     ),
                   );
                 },
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.logout_rounded, color: AppTheme.danger),
+                title: const Text('Logout', style: TextStyle(fontWeight: FontWeight.w600, color: AppTheme.danger)),
+                onTap: () => ctrl.signOut(),
               ),
             ],
           ),

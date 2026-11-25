@@ -1,7 +1,9 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../../core/app_controller.dart';
-import '../../core/l10n.dart';
+import '../../core/photo_helper.dart';
 import '../../core/theme.dart';
+import '../../widgets/common_widgets.dart';
 
 class ProfileScreen extends StatefulWidget {
   final AppController ctrl;
@@ -16,10 +18,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     final c = widget.ctrl;
     final primary = c.brand.primaryColor;
-    final userPhone = c.userPhone.isNotEmpty ? c.userPhone : (c.userRecoveryEmail.isNotEmpty ? c.userRecoveryEmail : 'PG Manager');
+    final displayName = c.userFullName.trim().isNotEmpty
+        ? c.userFullName.trim()
+        : (c.userPhone.isNotEmpty ? c.userPhone : 'User');
+    final avatarChar = displayName.substring(0, 1).toUpperCase();
     final orgName = c.org?.name ?? c.brand.appName;
-    final isHindi = c.lang == AppLang.hi;
     final isOwner = c.role == 'owner';
+    final roleLabel = isOwner ? 'Owner / Admin' : (c.role == 'caretaker' ? 'Caretaker' : 'Resident');
 
     return Scaffold(
       backgroundColor: AppTheme.daylightCanvas,
@@ -30,30 +35,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
             // User Header Card
             Container(
               padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppTheme.surfaceBorder),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x060F172A),
-                    blurRadius: 8,
-                    offset: Offset(0, 2),
-                  ),
-                ],
-              ),
+              decoration: AppTheme.obsidianMetalCard(primary),
               child: Row(
                 children: [
                   CircleAvatar(
-                    radius: 28,
+                    radius: 26,
                     backgroundColor: primary.withValues(alpha: 0.12),
                     child: Text(
-                      userPhone.isNotEmpty ? userPhone.substring(0, 1).toUpperCase() : 'U',
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                        color: primary,
-                      ),
+                      avatarChar,
+                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: primary),
                     ),
                   ),
                   const SizedBox(width: 14),
@@ -62,42 +52,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          userPhone,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: AppTheme.textPrimary,
-                          ),
+                          displayName,
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        const SizedBox(height: 3),
+                        const SizedBox(height: 2),
                         Text(
-                          orgName,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w400,
-                            color: AppTheme.textSecondary,
-                          ),
+                          '${c.userPhone.isNotEmpty ? c.userPhone : orgName}${c.userRecoveryEmail.isNotEmpty ? ' · ${c.userRecoveryEmail}' : ''}',
+                          style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                         const SizedBox(height: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: primary.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            isOwner ? 'Owner / Admin' : 'Caretaker',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: primary,
-                            ),
-                          ),
-                        ),
+                        StatusPill(text: '$roleLabel · $orgName', color: primary),
                       ],
                     ),
                   ),
@@ -106,64 +74,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             const SizedBox(height: 18),
 
-            // Section 1: Workspace & Language
-            _buildSectionHeader('WORKSPACE & PREFERENCES'),
-            Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppTheme.surfaceBorder),
-              ),
-              child: Column(
-                children: [
-                  ListTile(
-                    leading: Icon(Icons.language_rounded, color: primary),
-                    title: Text(
-                      c.t('app_language'),
-                      style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14),
-                    ),
-                    subtitle: Text(
-                      isHindi ? 'हिंदी (Devanagari) सक्रिय है' : 'English is active',
-                      style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
-                    ),
-                    trailing: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        side: BorderSide(color: primary),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
-                      onPressed: () => c.toggleLanguage(),
-                      child: Text(
-                        isHindi ? 'Switch to English' : 'हिंदी में बदलें',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: primary),
-                      ),
-                    ),
-                  ),
-                  if (isOwner) ...[
-                    const Divider(height: 1, color: AppTheme.surfaceBorder),
-                    SwitchListTile(
-                      secondary: Icon(Icons.engineering_rounded, color: primary),
-                      title: Text(
-                        c.t('ground_ops_toggle'),
-                        style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14),
-                      ),
-                      subtitle: Text(
-                        c.t('ground_ops_subtitle'),
-                        style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
-                      ),
-                      value: c.ownerGroundOpsMode,
-                      activeThumbColor: primary,
-                      onChanged: (val) => c.setOwnerGroundOps(val),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 18),
-
-            // Section 2: White-Label Brand & UPI Settings
+            // Owner Workspace Switch
             if (isOwner) ...[
-              _buildSectionHeader('BRAND & PAYMENT SETTINGS'),
+              _buildSectionHeader('CARETAKER ACCESS'),
+              Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppTheme.surfaceBorder),
+                ),
+                child: SwitchListTile(
+                  secondary: Icon(Icons.engineering_rounded, color: primary),
+                  title: const Text(
+                    'Caretaker Work Mode',
+                    style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14),
+                  ),
+                  subtitle: const Text(
+                    'Add tenants, snap meters, or log cash yourself',
+                    style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                  ),
+                  value: c.ownerGroundOpsMode,
+                  activeThumbColor: primary,
+                  onChanged: (val) => c.setOwnerGroundOps(val),
+                ),
+              ),
+              const SizedBox(height: 18),
+
+              // PG Brand, UPI & Public Storefront
+              _buildSectionHeader('PG BRAND, UPI & DOCUMENTS'),
               Container(
                 decoration: BoxDecoration(
                   color: Colors.white,
@@ -174,42 +112,37 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   children: [
                     ListTile(
                       leading: Icon(Icons.qr_code_2_rounded, color: primary),
-                      title: Text(
-                        c.t('qr_and_upi_setup'),
-                        style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14),
-                      ),
+                      title: const Text('UPI QR, PG Brand & Rules', style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
                       subtitle: Text(
-                        c.org?.ownerUpiId.isNotEmpty == true ? c.org!.ownerUpiId : 'No UPI ID set yet',
+                        'UPI: ${c.org?.ownerUpiId.isNotEmpty == true ? c.org!.ownerUpiId : "Not set"} · QR ${c.org?.ownerUpiQrUrl.isNotEmpty == true ? "Uploaded ✓" : "Missing"}',
                         style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
                       ),
                       trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary),
-                      onTap: () => _showUpiSettingsDialog(context),
+                      onTap: () => _openBrandingAndQrSheet(context),
                     ),
                     const Divider(height: 1, color: AppTheme.surfaceBorder),
                     ListTile(
-                      leading: Icon(Icons.calendar_today_rounded, color: primary),
-                      title: Text(
-                        c.t('billing_cycle_settings'),
-                        style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14),
-                      ),
-                      subtitle: const Text(
-                        '1st-to-1st with Pro-rata first month',
-                        style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
-                      ),
+                      leading: Icon(Icons.public_rounded, color: primary),
+                      title: const Text('Public PG Storefront', style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
+                      subtitle: const Text('Preview & share vacant rooms on WhatsApp', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                      trailing: const Icon(Icons.north_east_rounded, size: 18, color: AppTheme.textSecondary),
+                      onTap: () => _openPublicPgPreview(context),
+                    ),
+                    const Divider(height: 1, color: AppTheme.surfaceBorder),
+                    ListTile(
+                      leading: Icon(Icons.upload_file_rounded, color: primary),
+                      title: const Text('Agreement & KYC Documents', style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
+                      subtitle: Text('${c.documents.length} documents saved', style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
                       trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary),
-                      onTap: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Billing cycle is set to 1st-to-1st standard')),
-                        );
-                      },
+                      onTap: () => _openUploadDocumentSheet(context),
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: 18),
 
-              // Section 3: Staff & Caretakers
-              _buildSectionHeader('STAFF & TEAM ACCESS'),
+              // Staff & Accounts Management
+              _buildSectionHeader('CARETAKER & RESIDENT LOGINS'),
               Container(
                 decoration: BoxDecoration(
                   color: Colors.white,
@@ -219,29 +152,42 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: Column(
                   children: [
                     ListTile(
-                      leading: Icon(Icons.badge_rounded, color: primary),
-                      title: Text(
-                        c.t('team_and_staff'),
-                        style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14),
-                      ),
+                      leading: Icon(Icons.person_add_alt_1_rounded, color: primary),
+                      title: const Text('Add Caretaker or Tenant Login', style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
                       subtitle: Text(
-                        '${c.members.where((m) => m.role == 'caretaker').length} Active Caretakers',
+                        '${c.members.where((m) => m.role == 'caretaker').length} Caretakers · ${c.members.where((m) => m.role == 'tenant').length} Tenants',
                         style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
                       ),
                       trailing: TextButton.icon(
                         icon: const Icon(Icons.add, size: 16),
-                        label: const Text('Add Staff', style: TextStyle(fontSize: 12)),
-                        onPressed: () => _showAddStaffDialog(context),
+                        label: const Text('Add'),
+                        onPressed: () => _openInviteMemberSheet(context),
                       ),
                     ),
+                    ...c.members.where((m) => m.role != 'owner').map((m) => Column(
+                          children: [
+                            const Divider(height: 1, color: AppTheme.surfaceBorder),
+                            ListTile(
+                              title: Text(
+                                '${m.fullName.isEmpty ? m.phone : m.fullName} (${m.role.toUpperCase()})',
+                                style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13.5),
+                              ),
+                              subtitle: Text('Phone: ${m.phone}', style: const TextStyle(fontSize: 12)),
+                              trailing: TextButton(
+                                onPressed: () => _openResetMemberPassDialog(context, m.userId, m.fullName),
+                                child: const Text('Reset PIN'),
+                              ),
+                            ),
+                          ],
+                        )),
                   ],
                 ),
               ),
               const SizedBox(height: 18),
             ],
 
-            // Section 4: Security & Session
-            _buildSectionHeader('SECURITY & SESSION'),
+            // Security & Session
+            _buildSectionHeader('ACCOUNT & SECURITY'),
             Container(
               decoration: BoxDecoration(
                 color: Colors.white,
@@ -252,44 +198,46 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 children: [
                   ListTile(
                     leading: const Icon(Icons.lock_outline_rounded, color: AppTheme.textSecondary),
-                    title: Text(
-                      c.t('change_password'),
-                      style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14),
-                    ),
+                    title: const Text('Change My Password / PIN', style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
                     trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary),
                     onTap: () => _showChangePasswordDialog(context),
                   ),
                   const Divider(height: 1, color: AppTheme.surfaceBorder),
                   ListTile(
+                    leading: const Icon(Icons.email_outlined, color: AppTheme.textSecondary),
+                    title: const Text('Recovery Email', style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
+                    subtitle: Text(
+                      c.userRecoveryEmail.isEmpty ? 'Not set' : c.userRecoveryEmail,
+                      style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary),
+                    onTap: () => _showRecoveryEmailDialog(context),
+                  ),
+                  const Divider(height: 1, color: AppTheme.surfaceBorder),
+                  ListTile(
                     leading: const Icon(Icons.logout_rounded, color: AppTheme.danger),
-                    title: Text(
-                      c.t('logout'),
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 14,
-                        color: AppTheme.danger,
-                      ),
+                    title: const Text(
+                      'Logout',
+                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: AppTheme.danger),
                     ),
                     onTap: () async {
                       final confirm = await showDialog<bool>(
                         context: context,
                         builder: (ctx) => AlertDialog(
-                          title: Text(c.t('logout')),
-                          content: const Text('Are you sure you want to sign out from this device?'),
+                          title: const Text('Logout'),
+                          content: const Text('Sign out from this device?'),
                           actions: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(ctx, false),
-                              child: Text(c.t('cancel')),
-                            ),
+                            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
                             ElevatedButton(
                               style: ElevatedButton.styleFrom(backgroundColor: AppTheme.danger),
                               onPressed: () => Navigator.pop(ctx, true),
-                              child: Text(c.t('logout')),
+                              child: const Text('Logout'),
                             ),
                           ],
                         ),
                       );
                       if (confirm == true) {
+                        if (context.mounted && Navigator.canPop(context)) Navigator.pop(context);
                         await c.signOut();
                       }
                     },
@@ -299,10 +247,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             const SizedBox(height: 24),
 
-            // Footer Version
             Center(
               child: Text(
-                'Nivanta Living Operations Platform · v2.2.0+1\nConnected to Supabase · Client: ${c.brand.appName}',
+                'Nivanta Living Operations Platform · v2.2.0+1\nClient: ${c.brand.appName}',
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 11, color: AppTheme.textMuted, height: 1.4),
               ),
@@ -329,105 +276,348 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  void _showUpiSettingsDialog(BuildContext context) {
+  void _openBrandingAndQrSheet(BuildContext context) {
     final c = widget.ctrl;
+    final nameCtrl = TextEditingController(text: c.org?.name ?? c.brand.appName);
     final upiCtrl = TextEditingController(text: c.org?.ownerUpiId ?? '');
+    final noticeCtrl = TextEditingController(text: '${c.org?.defaultNoticeDays ?? 30}');
+    String selectedHex = c.org?.primaryColor ?? '#4F46E5';
+    Uint8List? qrBytes;
 
-    showDialog(
+    showModalBottomSheet(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('UPI Payment Settings', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Enter your official UPI VPA (e.g. name@icici) to receive direct rent payments with 0% gateway fee.',
-              style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => Padding(
+          padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('PG Brand, UPI & Notice Settings', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 12),
+                TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'PG Brand Name')),
+                const SizedBox(height: 10),
+                TextField(controller: upiCtrl, decoration: const InputDecoration(labelText: 'Owner UPI ID (VPA)')),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: noticeCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Default Notice Period (Days)'),
+                ),
+                const SizedBox(height: 12),
+                const Text('Brand Color', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppTheme.textSecondary)),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 10,
+                  children: AppTheme.whiteLabelPresets.map((preset) {
+                    final hex = preset['hex'] as String;
+                    final col = preset['color'] as Color;
+                    final selected = selectedHex.toUpperCase() == hex.toUpperCase();
+                    return GestureDetector(
+                      onTap: () => setS(() => selectedHex = hex),
+                      child: CircleAvatar(
+                        radius: 17,
+                        backgroundColor: col,
+                        child: selected ? const Icon(Icons.check, color: Colors.white, size: 17) : null,
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final b = await pickAndCompressPhoto(ctx, title: 'Upload Owner UPI QR Image');
+                    if (b != null) setS(() => qrBytes = b);
+                  },
+                  icon: Icon(qrBytes != null ? Icons.check_circle : Icons.qr_code_2_rounded),
+                  label: Text(qrBytes != null ? 'UPI QR Selected ✓' : 'Upload UPI QR Image'),
+                ),
+                const SizedBox(height: 14),
+                ElevatedButton(
+                  onPressed: () async {
+                    Navigator.pop(ctx);
+                    await c.updateOrgBranding(
+                      name: nameCtrl.text,
+                      upiId: upiCtrl.text,
+                      primaryHex: selectedHex,
+                      noticeDays: int.tryParse(noticeCtrl.text) ?? 30,
+                      upiQrBytes: qrBytes,
+                    );
+                    if (context.mounted) showSnack(context, 'PG brand & UPI settings updated!');
+                  },
+                  child: const Text('Save Settings'),
+                ),
+              ],
             ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: upiCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Owner UPI ID (VPA)',
-                hintText: 'e.g. pgowner@upi',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: () async {
-              final val = upiCtrl.text.trim();
-              if (val.isNotEmpty && c.org != null) {
-                await c.updateOrgBranding(
-                  name: c.org!.name,
-                  upiId: val,
-                  primaryHex: c.org!.primaryColor,
-                  noticeDays: c.org!.defaultNoticeDays,
-                );
-              }
-              if (ctx.mounted) Navigator.pop(ctx);
-            },
-            child: const Text('Save UPI ID'),
           ),
-        ],
+        ),
       ),
     );
   }
 
-  void _showAddStaffDialog(BuildContext context) {
+  void _openPublicPgPreview(BuildContext context) {
     final c = widget.ctrl;
-    final nameCtrl = TextEditingController();
-    final phoneCtrl = TextEditingController();
-    final pinCtrl = TextEditingController();
-
-    showDialog(
+    final vacantBeds = c.beds.where((b) => b.status == 'vacant').length;
+    showModalBottomSheet(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Invite Caretaker', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
+      isScrollControlled: true,
+      backgroundColor: AppTheme.daylightCanvas,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.75,
+        builder: (_, scrollCtrl) => ListView(
+          controller: scrollCtrl,
+          padding: const EdgeInsets.all(20),
           children: [
-            TextField(
-              controller: nameCtrl,
-              decoration: const InputDecoration(labelText: 'Staff Name', hintText: 'e.g. Radhe Shyam'),
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: AppTheme.obsidianMetalCard(c.brand.primaryColor),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  StatusPill(text: 'PUBLIC PG STOREFRONT', color: c.brand.primaryColor),
+                  const SizedBox(height: 8),
+                  Text(c.brand.appName, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${c.properties.map((p) => p.city).toSet().join(" · ")} · $vacantBeds Beds Available Now',
+                    style: const TextStyle(color: AppTheme.textSecondary, fontSize: 13),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: phoneCtrl,
-              keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(labelText: '10-Digit Mobile Number', hintText: '9811223344'),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: pinCtrl,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Initial Login PIN', hintText: 'e.g. 482910'),
+            const SizedBox(height: 12),
+            ...c.properties.map((p) {
+              final pRooms = c.rooms.where((r) => r.propertyId == p.id).toList();
+              final pVac = c.beds.where((b) => b.propertyId == p.id && b.status == 'vacant').length;
+              final minRent = pRooms.isEmpty ? 8000.0 : pRooms.map((r) => r.defaultRent).reduce((a, b) => a < b ? a : b);
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Card(
+                  child: ListTile(
+                    title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                    subtitle: Text('${p.address} · From ${inrFormat.format(minRent)}/mo'),
+                    trailing: StatusPill(text: '$pVac Vacant', color: AppTheme.info),
+                  ),
+                ),
+              );
+            }),
+            const SizedBox(height: 12),
+            ElevatedButton.icon(
+              onPressed: () {
+                c.shareOnWhatsApp(
+                  phone: '',
+                  message:
+                      'Check out ${c.brand.appName} (${c.properties.length} properties, $vacantBeds beds open). Transparent sub-meter billing & direct UPI rent.',
+                );
+              },
+              icon: const Icon(Icons.share_rounded),
+              label: const Text('Share PG Listing on WhatsApp'),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  void _openUploadDocumentSheet(BuildContext context) {
+    final c = widget.ctrl;
+    if (c.properties.isEmpty) return;
+    String docType = 'agreement';
+    String? tenancyId = c.tenancies.isNotEmpty ? c.tenancies.first.id : null;
+    final titleCtrl = TextEditingController();
+    Uint8List? docBytes;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => Padding(
+          padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('Upload Agreement / KYC Doc', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: docType,
+                isExpanded: true,
+                items: const [
+                  DropdownMenuItem(value: 'agreement', child: Text('PG Rental Agreement')),
+                  DropdownMenuItem(value: 'kyc', child: Text('Tenant ID / KYC')),
+                  DropdownMenuItem(value: 'police_verification', child: Text('Police Verification')),
+                  DropdownMenuItem(value: 'pg_rules', child: Text('House Rules PDF/Photo')),
+                ],
+                onChanged: (v) => setS(() => docType = v!),
+                decoration: const InputDecoration(labelText: 'Document Type'),
+              ),
+              const SizedBox(height: 8),
+              if (c.tenancies.isNotEmpty)
+                DropdownButtonFormField<String?>(
+                  initialValue: tenancyId,
+                  isExpanded: true,
+                  items: [
+                    const DropdownMenuItem(value: null, child: Text('General PG Document')),
+                    ...c.tenancies.map((t) => DropdownMenuItem(value: t.id, child: Text(t.tenantName, overflow: TextOverflow.ellipsis))),
+                  ],
+                  onChanged: (v) => setS(() => tenancyId = v),
+                  decoration: const InputDecoration(labelText: 'Resident (Optional)'),
+                ),
+              const SizedBox(height: 8),
+              TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'Document Title')),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  final b = await pickAndCompressPhoto(ctx, title: 'Attach Document Photo');
+                  if (b != null) setS(() => docBytes = b);
+                },
+                icon: Icon(docBytes != null ? Icons.check_circle : Icons.camera_alt_outlined),
+                label: Text(docBytes != null ? 'Document Attached ✓' : 'Select / Capture Document'),
+              ),
+              const SizedBox(height: 14),
+              ElevatedButton(
+                onPressed: docBytes == null
+                    ? null
+                    : () async {
+                        Navigator.pop(ctx);
+                        await c.uploadDocument(
+                          propertyId: c.properties.first.id,
+                          tenancyId: tenancyId,
+                          docType: docType,
+                          title: titleCtrl.text.trim().isEmpty ? docType : titleCtrl.text,
+                          fileBytes: docBytes!,
+                        );
+                        if (context.mounted) showSnack(context, 'Document saved!');
+                      },
+                child: const Text('Upload Document'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openInviteMemberSheet(BuildContext context) {
+    final c = widget.ctrl;
+    final nameCtrl = TextEditingController();
+    final phoneCtrl = TextEditingController();
+    final emailCtrl = TextEditingController();
+    final passCtrl = TextEditingController();
+    String role = 'caretaker';
+    String? propId = c.properties.isNotEmpty ? c.properties.first.id : null;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => Padding(
+          padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('Add Caretaker or Tenant Login', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: role,
+                  isExpanded: true,
+                  items: const [
+                    DropdownMenuItem(value: 'caretaker', child: Text('Caretaker')),
+                    DropdownMenuItem(value: 'tenant', child: Text('Tenant')),
+                  ],
+                  onChanged: (v) => setS(() => role = v!),
+                  decoration: const InputDecoration(labelText: 'Role'),
+                ),
+                const SizedBox(height: 8),
+                if (c.properties.isNotEmpty)
+                  DropdownButtonFormField<String?>(
+                    initialValue: propId,
+                    isExpanded: true,
+                    items: [
+                      const DropdownMenuItem(value: null, child: Text('All Properties')),
+                      ...c.properties.map((p) => DropdownMenuItem(value: p.id, child: Text(p.name, overflow: TextOverflow.ellipsis))),
+                    ],
+                    onChanged: (v) => setS(() => propId = v),
+                    decoration: const InputDecoration(labelText: 'Assigned Property'),
+                  ),
+                const SizedBox(height: 8),
+                TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Full Name')),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: phoneCtrl,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(labelText: '10-Digit Mobile Number'),
+                ),
+                const SizedBox(height: 8),
+                TextField(controller: emailCtrl, decoration: const InputDecoration(labelText: 'Email (Optional)')),
+                const SizedBox(height: 8),
+                TextField(controller: passCtrl, decoration: const InputDecoration(labelText: 'Initial PIN / Password')),
+                const SizedBox(height: 14),
+                ElevatedButton(
+                  onPressed: () async {
+                    Navigator.pop(ctx);
+                    try {
+                      await c.manageTeamMember(
+                        action: 'create',
+                        memberRole: role,
+                        fullName: nameCtrl.text,
+                        phone: phoneCtrl.text,
+                        email: emailCtrl.text,
+                        password: passCtrl.text,
+                        assignedPropertyId: propId,
+                      );
+                      if (context.mounted) showSnack(context, 'Login account created!');
+                    } catch (e) {
+                      if (context.mounted) showSnack(context, e.toString(), isError: true);
+                    }
+                  },
+                  child: const Text('Create Login'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openResetMemberPassDialog(BuildContext context, String userId, String name) {
+    final passCtrl = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Reset PIN · ${name.isEmpty ? 'Member' : name}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+        content: TextField(controller: passCtrl, decoration: const InputDecoration(labelText: 'New Password / PIN')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () async {
-              final name = nameCtrl.text.trim();
-              final phone = phoneCtrl.text.trim();
-              final pin = pinCtrl.text.trim();
-              if (name.isNotEmpty && phone.isNotEmpty && pin.isNotEmpty) {
-                await c.manageTeamMember(
-                  action: 'create',
-                  fullName: name,
-                  phone: phone,
-                  password: pin,
-                  memberRole: 'caretaker',
-                  assignedPropertyId: c.properties.isNotEmpty ? c.properties.first.id : null,
+              if (passCtrl.text.trim().length < 6) return;
+              Navigator.pop(ctx);
+              try {
+                await widget.ctrl.manageTeamMember(
+                  action: 'reset_password',
+                  targetUserId: userId,
+                  password: passCtrl.text,
                 );
+                if (context.mounted) showSnack(context, 'PIN updated!');
+              } catch (e) {
+                if (context.mounted) showSnack(context, e.toString(), isError: true);
               }
-              if (ctx.mounted) Navigator.pop(ctx);
             },
-            child: const Text('Create Staff Login'),
+            child: const Text('Update PIN'),
           ),
         ],
       ),
@@ -435,34 +625,53 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _showChangePasswordDialog(BuildContext context) {
-    final c = widget.ctrl;
     final passCtrl = TextEditingController();
-
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Change Password', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: passCtrl,
-              obscureText: true,
-              decoration: const InputDecoration(labelText: 'New Password / PIN'),
-            ),
-          ],
+        title: const Text('Change My Password', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+        content: TextField(
+          controller: passCtrl,
+          obscureText: true,
+          decoration: const InputDecoration(labelText: 'New Password / PIN (min 6 chars)'),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () async {
               final pass = passCtrl.text.trim();
-              if (pass.isNotEmpty) {
-                await c.changeOwnPassword(pass);
-              }
-              if (ctx.mounted) Navigator.pop(ctx);
+              if (pass.length < 6) return;
+              Navigator.pop(ctx);
+              await widget.ctrl.changeOwnPassword(pass);
+              if (context.mounted) showSnack(context, 'Password updated!');
             },
-            child: const Text('Update Password'),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showRecoveryEmailDialog(BuildContext context) {
+    final emCtrl = TextEditingController(text: widget.ctrl.userRecoveryEmail);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Recovery Email', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+        content: TextField(
+          controller: emCtrl,
+          keyboardType: TextInputType.emailAddress,
+          decoration: const InputDecoration(labelText: 'Email Address'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await widget.ctrl.updateRecoveryEmail(emCtrl.text);
+              if (context.mounted) showSnack(context, 'Recovery email saved!');
+            },
+            child: const Text('Save'),
           ),
         ],
       ),

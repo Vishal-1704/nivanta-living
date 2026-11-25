@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../../core/app_controller.dart';
-import '../../core/l10n.dart';
 import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../widgets/common_widgets.dart';
@@ -17,6 +16,7 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
   String? _selectedPropertyId;
   int? _selectedFloor;
   String _bedFilter = 'all';
+  String _searchQuery = '';
 
   void _openAddPropertySheet() {
     final nameCtrl = TextEditingController();
@@ -98,8 +98,9 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   initialValue: propId,
+                  isExpanded: true,
                   items: widget.ctrl.properties
-                      .map((p) => DropdownMenuItem(value: p.id, child: Text(p.name)))
+                      .map((p) => DropdownMenuItem(value: p.id, child: Text(p.name, overflow: TextOverflow.ellipsis)))
                       .toList(),
                   onChanged: (v) => setS(() => propId = v!),
                   decoration: const InputDecoration(labelText: 'Property'),
@@ -126,6 +127,7 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                 const SizedBox(height: 10),
                 DropdownButtonFormField<int>(
                   initialValue: sharing,
+                  isExpanded: true,
                   items: [1, 2, 3, 4]
                       .map((s) => DropdownMenuItem(value: s, child: Text('$s-Sharing')))
                       .toList(),
@@ -242,9 +244,10 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   initialValue: cycle,
+                  isExpanded: true,
                   items: [
-                    DropdownMenuItem(value: 'first_to_first', child: Text(widget.ctrl.t('cycle_first'))),
-                    DropdownMenuItem(value: 'join_date', child: Text(widget.ctrl.t('cycle_join'))),
+                    DropdownMenuItem(value: 'first_to_first', child: Text(widget.ctrl.t('cycle_first'), overflow: TextOverflow.ellipsis)),
+                    DropdownMenuItem(value: 'join_date', child: Text(widget.ctrl.t('cycle_join'), overflow: TextOverflow.ellipsis)),
                   ],
                   onChanged: (v) => setS(() => cycle = v!),
                   decoration: InputDecoration(labelText: widget.ctrl.t('billing_cycle')),
@@ -325,9 +328,10 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   initialValue: cycle,
+                  isExpanded: true,
                   items: [
-                    DropdownMenuItem(value: 'first_to_first', child: Text(c.t('cycle_first'))),
-                    DropdownMenuItem(value: 'join_date', child: Text(c.t('cycle_join'))),
+                    DropdownMenuItem(value: 'first_to_first', child: Text(c.t('cycle_first'), overflow: TextOverflow.ellipsis)),
+                    DropdownMenuItem(value: 'join_date', child: Text(c.t('cycle_join'), overflow: TextOverflow.ellipsis)),
                   ],
                   onChanged: (v) => setS(() => cycle = v!),
                   decoration: InputDecoration(labelText: c.t('billing_cycle')),
@@ -418,8 +422,9 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
               const SizedBox(height: 12),
               DropdownButtonFormField<PgBed>(
                 initialValue: targetBed,
+                isExpanded: true,
                 items: vacantBeds
-                    .map((b) => DropdownMenuItem(value: b, child: Text(c.bedLabelById(b.id))))
+                    .map((b) => DropdownMenuItem(value: b, child: Text(c.bedLabelById(b.id), overflow: TextOverflow.ellipsis)))
                     .toList(),
                 onChanged: (v) => setS(() => targetBed = v!),
                 decoration: const InputDecoration(labelText: 'New Vacant Bed'),
@@ -593,6 +598,7 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   initialValue: stage,
+                  isExpanded: true,
                   items: const [
                     DropdownMenuItem(value: 'enquiry', child: Text('New Enquiry')),
                     DropdownMenuItem(value: 'visit_scheduled', child: Text('Visit Scheduled')),
@@ -605,9 +611,10 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                 if (vacantBeds.isNotEmpty)
                   DropdownButtonFormField<String?>(
                     initialValue: heldBedId,
+                    isExpanded: true,
                     items: [
                       const DropdownMenuItem(value: null, child: Text('No Bed Held Yet')),
-                      ...vacantBeds.map((b) => DropdownMenuItem(value: b.id, child: Text(c.bedLabelById(b.id)))),
+                      ...vacantBeds.map((b) => DropdownMenuItem(value: b.id, child: Text(c.bedLabelById(b.id), overflow: TextOverflow.ellipsis))),
                     ],
                     onChanged: (v) => setS(() => heldBedId = v),
                     decoration: const InputDecoration(labelText: 'Hold Vacant Bed (Optional)'),
@@ -649,14 +656,23 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
   @override
   Widget build(BuildContext context) {
     final c = widget.ctrl;
+    final primary = c.brand.primaryColor;
     final floors = c.rooms.map((r) => r.floorNo).toSet().toList()..sort();
+    final heldBedIds = c.leads.where((l) => l.stage == 'token_hold' && l.heldBedId != null).map((l) => l.heldBedId!).toSet();
+    final q = _searchQuery.trim().toLowerCase();
 
     final filteredRooms = c.rooms.where((r) {
       if (_selectedPropertyId != null && r.propertyId != _selectedPropertyId) return false;
       if (_selectedFloor != null && r.floorNo != _selectedFloor) return false;
       final rBeds = c.beds.where((b) => b.roomId == r.id);
-      if (_bedFilter == 'vacant') return rBeds.any((b) => b.status == 'vacant');
-      if (_bedFilter == 'occupied') return rBeds.any((b) => b.status == 'occupied');
+      if (q.isNotEmpty) {
+        final roomMatch = r.roomNo.toLowerCase().contains(q) || c.propertyName(r.propertyId).toLowerCase().contains(q);
+        final tenMatch = rBeds.any((b) => (c.activeTenancyForBed(b.id)?.tenantName.toLowerCase().contains(q) ?? false));
+        if (!roomMatch && !tenMatch) return false;
+      }
+      if (_bedFilter == 'vacant') return rBeds.any((b) => c.activeTenancyForBed(b.id) == null && b.status != 'occupied');
+      if (_bedFilter == 'occupied') return rBeds.any((b) => c.activeTenancyForBed(b.id) != null || b.status == 'occupied');
+      if (_bedFilter == 'notice') return rBeds.any((b) => b.status == 'notice');
       return true;
     }).toList();
 
@@ -665,16 +681,17 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
       child: Column(
         children: [
           TabBar(
-            labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+            labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+            unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
             tabs: [
-              Tab(text: 'Spatial Floor Matrix (${c.beds.length})'),
-              Tab(text: '${c.t('leads_crm')} (${c.leads.length})'),
+              Tab(text: 'Rooms & Beds (${c.beds.length})'),
+              Tab(text: 'Leads & Holds (${c.leads.length})'),
             ],
           ),
           Expanded(
             child: TabBarView(
               children: [
-                // TAB 1: SPATIAL FLOOR MATRIX
+                // TAB 1: ROOMS & BEDS
                 Column(
                   children: [
                     Padding(
@@ -684,35 +701,48 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                           Expanded(
                             child: DropdownButtonFormField<String?>(
                               initialValue: _selectedPropertyId,
+                              isExpanded: true,
                               items: [
-                                DropdownMenuItem(value: null, child: Text(c.t('all_properties'))),
-                                ...c.properties.map((p) => DropdownMenuItem(value: p.id, child: Text(p.name))),
+                                const DropdownMenuItem(value: null, child: Text('All Properties', overflow: TextOverflow.ellipsis)),
+                                ...c.properties.map((p) => DropdownMenuItem(value: p.id, child: Text(p.name, overflow: TextOverflow.ellipsis))),
                               ],
                               onChanged: (v) => setState(() => _selectedPropertyId = v),
                             ),
                           ),
                           const SizedBox(width: 8),
                           IconButton.filledTonal(
-                            tooltip: c.t('add_property'),
+                            tooltip: 'Add Property',
                             onPressed: _openAddPropertySheet,
                             icon: const Icon(Icons.add_business_rounded),
                           ),
                           IconButton.filled(
-                            tooltip: c.t('add_room'),
+                            tooltip: 'Add Room',
                             onPressed: _openAddRoomSheet,
                             icon: const Icon(Icons.add_rounded),
                           ),
                         ],
                       ),
                     ),
-                    // Floor Blueprint Pills + Status Filter
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+                      child: TextField(
+                        onChanged: (v) => setState(() => _searchQuery = v),
+                        decoration: const InputDecoration(
+                          prefixIcon: Icon(Icons.search_rounded, size: 19),
+                          hintText: 'Search room number or tenant name...',
+                          isDense: true,
+                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        ),
+                      ),
+                    ),
+                    // Floor Chips + Status Filter Chips cleanly scrollable
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                       child: Row(
                         children: [
                           ChoiceChip(
-                            label: const Text('ALL FL'),
+                            label: const Text('All Floors', style: TextStyle(fontSize: 12)),
                             selected: _selectedFloor == null,
                             onSelected: (_) => setState(() => _selectedFloor = null),
                           ),
@@ -720,159 +750,202 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                           ...floors.map((fl) => Padding(
                                 padding: const EdgeInsets.only(right: 6),
                                 child: ChoiceChip(
-                                  label: Text('FL 0$fl'),
+                                  label: Text('Fl $fl', style: const TextStyle(fontSize: 12)),
                                   selected: _selectedFloor == fl,
                                   onSelected: (_) => setState(() => _selectedFloor = fl),
                                 ),
                               )),
-                          const SizedBox(width: 10),
-                          for (final f in ['all', 'vacant', 'occupied'])
+                          const SizedBox(width: 8),
+                          for (final f in [('all', 'All'), ('vacant', 'Vacant'), ('occupied', 'Occupied'), ('notice', 'Notice')])
                             Padding(
                               padding: const EdgeInsets.only(right: 6),
                               child: FilterChip(
-                                label: Text(f == 'all' ? 'All Beds' : c.t(f)),
-                                selected: _bedFilter == f,
-                                onSelected: (_) => setState(() => _bedFilter = f),
+                                label: Text(f.$2, style: const TextStyle(fontSize: 12)),
+                                selected: _bedFilter == f.$1,
+                                onSelected: (_) => setState(() => _bedFilter = f.$1),
                               ),
                             ),
                         ],
                       ),
                     ),
-                    // 2-Column Spatial Room Pods
+                    // Responsive 2-Column Bed Cards per Room
                     Expanded(
-                      child: ListView.builder(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: filteredRooms.length,
-                        itemBuilder: (_, i) {
-                          final r = filteredRooms[i];
-                          final rBeds = c.beds.where((b) => b.roomId == r.id).toList();
-                          final occCount = rBeds.where((b) => b.status == 'occupied').length;
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: Card(
-                              child: Padding(
-                                padding: const EdgeInsets.all(14),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                                              decoration: BoxDecoration(
-                                                color: AppTheme.obsidian,
-                                                borderRadius: BorderRadius.circular(8),
-                                              ),
-                                              child: Text(
-                                                'RM ${r.roomNo}',
-                                                style: const TextStyle(
-                                                  color: Colors.white,
-                                                  fontWeight: FontWeight.w900,
-                                                  fontSize: 12,
-                                                ),
-                                              ),
-                                            ),
-                                            const SizedBox(width: 8),
-                                            Text(
-                                              c.propertyName(r.propertyId),
-                                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: AppTheme.muted),
-                                            ),
-                                          ],
-                                        ),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                          decoration: BoxDecoration(
-                                            color: AppTheme.stoneCanvas,
-                                            borderRadius: BorderRadius.circular(8),
-                                          ),
-                                          child: Text(
-                                            '⚡ ${r.lastMeterReading.toStringAsFixed(0)} kWh · $occCount/${r.sharingType}',
-                                            style: const TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w800,
-                                              color: AppTheme.ink,
-                                              fontFeatures: [FontFeature.tabularFigures()],
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 10),
-                                    Wrap(
-                                      spacing: 8,
-                                      runSpacing: 8,
-                                      children: rBeds.map((b) {
-                                        final ten = c.activeTenancyForBed(b.id);
-                                        final isOcc = ten != null;
-                                        return InkWell(
-                                          onTap: () => isOcc ? _openTenantInspectorSheet(ten) : _openCheckInSheet(r, b),
-                                          borderRadius: BorderRadius.circular(14),
-                                          child: Container(
-                                            width: 155,
-                                            padding: const EdgeInsets.all(10),
-                                            decoration: BoxDecoration(
-                                              color: isOcc ? AppTheme.successBg : AppTheme.warningBg,
-                                              borderRadius: BorderRadius.circular(14),
-                                              border: Border.all(
-                                                color: isOcc ? AppTheme.successBorder : AppTheme.warningBorder,
-                                              ),
-                                            ),
-                                            child: Column(
-                                              crossAxisAlignment: CrossAxisAlignment.start,
-                                              children: [
-                                                Row(
-                                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      child: filteredRooms.isEmpty
+                          ? const Center(
+                              child: Text('No rooms match your filter.', style: TextStyle(color: AppTheme.textSecondary)),
+                            )
+                          : ListView.builder(
+                              padding: const EdgeInsets.all(16),
+                              itemCount: filteredRooms.length,
+                              itemBuilder: (_, i) {
+                                final r = filteredRooms[i];
+                                final rBeds = c.beds.where((b) => b.roomId == r.id).toList();
+                                final occCount = rBeds
+                                    .where((b) => c.activeTenancyForBed(b.id) != null || b.status == 'occupied')
+                                    .length;
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: Card(
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(14),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              Expanded(
+                                                child: Row(
                                                   children: [
-                                                    Text('Bed ${b.bedLabel}',
-                                                        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
-                                                    StatusPill(
-                                                      text: isOcc ? c.t('occupied') : c.t('vacant'),
-                                                      color: isOcc ? AppTheme.success : AppTheme.warning,
+                                                    Container(
+                                                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                                                      decoration: BoxDecoration(
+                                                        color: primary.withValues(alpha: 0.12),
+                                                        borderRadius: BorderRadius.circular(8),
+                                                      ),
+                                                      child: Text(
+                                                        'Rm ${r.roomNo}',
+                                                        style: TextStyle(
+                                                          color: primary,
+                                                          fontWeight: FontWeight.w700,
+                                                          fontSize: 12,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 8),
+                                                    Flexible(
+                                                      child: Text(
+                                                        c.propertyName(r.propertyId),
+                                                        overflow: TextOverflow.ellipsis,
+                                                        style: const TextStyle(
+                                                          fontWeight: FontWeight.w500,
+                                                          fontSize: 12,
+                                                          color: AppTheme.textSecondary,
+                                                        ),
+                                                      ),
                                                     ),
                                                   ],
                                                 ),
-                                                const SizedBox(height: 6),
-                                                Text(
-                                                  isOcc ? ten.tenantName : (c.lang == AppLang.hi ? '+ चेक-इन करें' : '+ Tap to Check-in'),
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
-                                                  style: TextStyle(
-                                                    fontSize: 12.5,
-                                                    fontWeight: FontWeight.w800,
-                                                    color: isOcc ? AppTheme.ink : AppTheme.warning,
-                                                  ),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                                decoration: BoxDecoration(
+                                                  color: AppTheme.daylightCanvas,
+                                                  borderRadius: BorderRadius.circular(8),
+                                                  border: Border.all(color: AppTheme.surfaceBorder),
                                                 ),
-                                                Text(
-                                                  isOcc
-                                                      ? '${inrFormat.format(ten.monthlyRent)} · ${ten.billingCycle == 'first_to_first' ? '1st-1st' : 'Join'}'
-                                                      : '${inrFormat.format(r.defaultRent)}/mo',
+                                                child: Text(
+                                                  '${r.lastMeterReading.toStringAsFixed(0)} kWh · $occCount/${rBeds.length}',
                                                   style: const TextStyle(
                                                     fontSize: 11,
-                                                    color: AppTheme.muted,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: AppTheme.textPrimary,
                                                     fontFeatures: [FontFeature.tabularFigures()],
                                                   ),
                                                 ),
-                                              ],
-                                            ),
+                                              ),
+                                            ],
                                           ),
-                                        );
-                                      }).toList(),
+                                          const SizedBox(height: 10),
+                                          LayoutBuilder(
+                                            builder: (ctx, constraints) {
+                                              final cardW = rBeds.length == 1
+                                                  ? constraints.maxWidth
+                                                  : (constraints.maxWidth - 8) / 2;
+                                              return Wrap(
+                                                spacing: 8,
+                                                runSpacing: 8,
+                                                children: rBeds.map((b) {
+                                                  final ten = c.activeTenancyForBed(b.id);
+                                                  final isOcc = ten != null;
+                                                  final isNotice = b.status == 'notice';
+                                                  final isHold = !isOcc && heldBedIds.contains(b.id);
+
+                                                  final Color bg = isNotice
+                                                      ? AppTheme.warningBg
+                                                      : (isHold
+                                                          ? AppTheme.infoBg
+                                                          : (isOcc ? AppTheme.successBg : AppTheme.daylightCanvas));
+                                                  final Color border = isNotice
+                                                      ? AppTheme.warningBorder
+                                                      : (isHold
+                                                          ? AppTheme.infoBorder
+                                                          : (isOcc ? AppTheme.successBorder : AppTheme.surfaceBorder));
+                                                  final Color pillCol = isNotice
+                                                      ? AppTheme.warning
+                                                      : (isHold
+                                                          ? AppTheme.info
+                                                          : (isOcc ? AppTheme.success : AppTheme.textSecondary));
+                                                  final String statusTxt = isNotice
+                                                      ? 'Notice'
+                                                      : (isHold ? 'Token Hold' : (isOcc ? 'Occupied' : 'Vacant'));
+
+                                                  return InkWell(
+                                                    onTap: () => isOcc ? _openTenantInspectorSheet(ten) : _openCheckInSheet(r, b),
+                                                    borderRadius: BorderRadius.circular(12),
+                                                    child: Container(
+                                                      width: cardW,
+                                                      padding: const EdgeInsets.all(10),
+                                                      decoration: BoxDecoration(
+                                                        color: bg,
+                                                        borderRadius: BorderRadius.circular(12),
+                                                        border: Border.all(color: border),
+                                                      ),
+                                                      child: Column(
+                                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                                        children: [
+                                                          Row(
+                                                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                                            children: [
+                                                              Text(
+                                                                'Bed ${b.bedLabel}',
+                                                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+                                                              ),
+                                                              StatusPill(text: statusTxt, color: pillCol),
+                                                            ],
+                                                          ),
+                                                          const SizedBox(height: 6),
+                                                          Text(
+                                                            isOcc ? ten.tenantName : '+ Tap to Check-in',
+                                                            maxLines: 1,
+                                                            overflow: TextOverflow.ellipsis,
+                                                            style: TextStyle(
+                                                              fontSize: 12.5,
+                                                              fontWeight: FontWeight.w600,
+                                                              color: isOcc ? AppTheme.textPrimary : primary,
+                                                            ),
+                                                          ),
+                                                          Text(
+                                                            isOcc
+                                                                ? '${inrFormat.format(ten.monthlyRent)} · ${ten.billingCycle == 'first_to_first' ? '1st-1st' : 'Join'}'
+                                                                : '${inrFormat.format(r.defaultRent)}/mo',
+                                                            style: const TextStyle(
+                                                              fontSize: 11,
+                                                              color: AppTheme.textSecondary,
+                                                              fontFeatures: [FontFeature.tabularFigures()],
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                  );
+                                                }).toList(),
+                                              );
+                                            },
+                                          ),
+                                        ],
+                                      ),
                                     ),
-                                  ],
-                                ),
-                              ),
+                                  ),
+                                );
+                              },
                             ),
-                          );
-                        },
-                      ),
                     ),
                   ],
                 ),
 
-                // TAB 2: LEADS CRM, VISITS & TOKEN HOLDS
+                // TAB 2: LEADS & BED HOLDS
                 Column(
                   children: [
                     Padding(
@@ -880,12 +953,14 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                       child: ElevatedButton.icon(
                         onPressed: _openAddLeadSheet,
                         icon: const Icon(Icons.person_add_alt_1_rounded),
-                        label: Text(c.t('add_lead')),
+                        label: const Text('Add Enquiry / Lead'),
                       ),
                     ),
                     Expanded(
                       child: c.leads.isEmpty
-                          ? const Center(child: Text('No active enquiries or bed holds yet.'))
+                          ? const Center(
+                              child: Text('No active enquiries or bed holds yet.', style: TextStyle(color: AppTheme.textSecondary)),
+                            )
                           : ListView.builder(
                               padding: const EdgeInsets.all(16),
                               itemCount: c.leads.length,
@@ -896,9 +971,10 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                                   child: Card(
                                     child: ListTile(
                                       title: Text('${l.name} · ${l.phone}',
-                                          style: const TextStyle(fontWeight: FontWeight.w800)),
+                                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                                       subtitle: Text(
                                         '${c.propertyName(l.propertyId)} · ${l.stage.toUpperCase()}${l.tokenAmount > 0 ? ' · Token ${inrFormat.format(l.tokenAmount)}' : ''}${l.heldBedId != null ? ' · Held ${c.bedLabelById(l.heldBedId)}' : ''}',
+                                        style: const TextStyle(fontSize: 12),
                                       ),
                                       trailing: PopupMenuButton<String>(
                                         onSelected: (st) => c.updateLeadStage(l.id, st),

@@ -28,7 +28,11 @@ class _TenantShellState extends State<TenantShell> {
     ];
 
     return Scaffold(
-      appBar: BrandAppBar(ctrl: c, subtitle: c.t('tab_stay')),
+      appBar: BrandAppBar(
+        ctrl: c,
+        subtitle: 'Resident Pass',
+        showProfileAction: true,
+      ),
       body: c.loading ? const Center(child: CircularProgressIndicator()) : pages[_index],
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,

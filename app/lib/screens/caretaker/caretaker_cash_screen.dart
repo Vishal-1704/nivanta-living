@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import '../../core/app_controller.dart';
+import '../../core/photo_helper.dart';
 import '../../core/theme.dart';
 import '../../widgets/common_widgets.dart';
 
@@ -27,21 +27,28 @@ class _CaretakerCashScreenState extends State<CaretakerCashScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => AlertDialog(
-          title: Text(entryType == 'cash_collected' ? c.t('log_cash_rent') : c.t('log_expense')),
+          title: Text(
+            entryType == 'cash_collected' ? 'Record Cash Rent' : 'Record Petty Cash Expense',
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          ),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 DropdownButtonFormField<String>(
                   initialValue: propId,
-                  items: c.properties.map((p) => DropdownMenuItem(value: p.id, child: Text(p.name))).toList(),
+                  isExpanded: true,
+                  items: c.properties
+                      .map((p) => DropdownMenuItem(value: p.id, child: Text(p.name, overflow: TextOverflow.ellipsis)))
+                      .toList(),
                   onChanged: (v) => setS(() => propId = v!),
                   decoration: const InputDecoration(labelText: 'Property'),
                 ),
                 const SizedBox(height: 8),
-                if (entryType == 'expense')
+                if (entryType == 'expense') ...[
                   DropdownButtonFormField<String>(
                     initialValue: category,
+                    isExpanded: true,
                     items: const [
                       DropdownMenuItem(value: 'plumbing', child: Text('Plumbing / Repair')),
                       DropdownMenuItem(value: 'groceries', child: Text('Groceries / Kitchen')),
@@ -51,7 +58,8 @@ class _CaretakerCashScreenState extends State<CaretakerCashScreen> {
                     onChanged: (v) => setS(() => category = v!),
                     decoration: const InputDecoration(labelText: 'Category'),
                   ),
-                const SizedBox(height: 8),
+                  const SizedBox(height: 8),
+                ],
                 TextField(
                   controller: amountCtrl,
                   keyboardType: TextInputType.number,
@@ -60,19 +68,16 @@ class _CaretakerCashScreenState extends State<CaretakerCashScreen> {
                 const SizedBox(height: 8),
                 TextField(
                   controller: descCtrl,
-                  decoration: const InputDecoration(labelText: 'Note / Tenant / Room'),
+                  decoration: const InputDecoration(labelText: 'Tenant / Room / Note'),
                 ),
                 const SizedBox(height: 10),
                 OutlinedButton.icon(
                   onPressed: () async {
-                    final x = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 75);
-                    if (x != null) {
-                      final b = await x.readAsBytes();
-                      setS(() => receiptBytes = b);
-                    }
+                    final b = await pickAndCompressPhoto(ctx, title: 'Attach Receipt Photo');
+                    if (b != null) setS(() => receiptBytes = b);
                   },
-                  icon: Icon(receiptBytes != null ? Icons.check_circle : Icons.receipt_long_rounded),
-                  label: Text(receiptBytes != null ? c.t('photo_attached') : 'Attach Receipt Photo'),
+                  icon: Icon(receiptBytes != null ? Icons.check_circle : Icons.camera_alt_outlined),
+                  label: Text(receiptBytes != null ? 'Receipt Attached ✓' : 'Take Receipt Photo'),
                 ),
               ],
             ),
@@ -98,7 +103,7 @@ class _CaretakerCashScreenState extends State<CaretakerCashScreen> {
                   if (mounted) showSnack(context, e.toString(), isError: true);
                 }
               },
-              child: Text(c.t('save_changes')),
+              child: const Text('Save'),
             ),
           ],
         ),
@@ -115,9 +120,9 @@ class _CaretakerCashScreenState extends State<CaretakerCashScreen> {
       padding: const EdgeInsets.all(16),
       children: [
         KpiCard(
-          label: c.t('cash_in_hand'),
+          label: 'Cash Held with You',
           value: inrFormat.format(cashInHand),
-          color: AppTheme.navy,
+          color: c.brand.primaryColor,
           icon: Icons.account_balance_wallet_rounded,
         ),
         const SizedBox(height: 12),
@@ -126,16 +131,16 @@ class _CaretakerCashScreenState extends State<CaretakerCashScreen> {
             Expanded(
               child: FilledButton.icon(
                 onPressed: () => _openAddCashModal('cash_collected'),
-                icon: const Icon(Icons.add_rounded),
-                label: Text(c.t('log_cash_rent')),
+                icon: const Icon(Icons.add_rounded, size: 17),
+                label: const Text('Cash Rent', maxLines: 1),
               ),
             ),
             const SizedBox(width: 8),
             Expanded(
               child: OutlinedButton.icon(
                 onPressed: () => _openAddCashModal('expense'),
-                icon: const Icon(Icons.receipt_rounded),
-                label: Text(c.t('log_expense')),
+                icon: const Icon(Icons.receipt_outlined, size: 17),
+                label: const Text('Add Expense', maxLines: 1),
               ),
             ),
           ],
@@ -151,18 +156,18 @@ class _CaretakerCashScreenState extends State<CaretakerCashScreen> {
                 leading: CircleAvatar(
                   backgroundColor: (isExpense ? AppTheme.danger : AppTheme.success).withValues(alpha: 0.12),
                   child: Icon(
-                    isHandover
-                        ? Icons.verified_rounded
-                        : (isExpense ? Icons.remove_rounded : Icons.add_rounded),
+                    isHandover ? Icons.verified_rounded : (isExpense ? Icons.remove_rounded : Icons.add_rounded),
                     color: isExpense ? AppTheme.danger : AppTheme.success,
                   ),
                 ),
-                title: Text('${e.entryType.toUpperCase()} · ${inrFormat.format(e.amount)}',
-                    style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text('${c.propertyName(e.propertyId)} · ${e.description}'),
+                title: Text(
+                  '${e.entryType.toUpperCase()} · ${inrFormat.format(e.amount)}',
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                ),
+                subtitle: Text('${c.propertyName(e.propertyId)} · ${e.description}', style: const TextStyle(fontSize: 12)),
                 trailing: e.receiptUrl.isNotEmpty
                     ? IconButton(
-                        icon: const Icon(Icons.image_rounded),
+                        icon: const Icon(Icons.image_outlined),
                         onPressed: () => showImagePreviewDialog(context, e.receiptUrl, 'Receipt Proof'),
                       )
                     : null,

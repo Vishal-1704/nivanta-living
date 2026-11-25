@@ -31,10 +31,10 @@ class L10n {
     'create_workspace': {AppLang.en: 'Create PG Workspace', AppLang.hi: 'पीजी कार्यक्षेत्र बनाएँ'},
 
     // Navigation & Roles
-    'owner_mode': {AppLang.en: 'Owner Control Tower', AppLang.hi: 'मालिक नियंत्रण केंद्र'},
-    'ground_ops_mode': {AppLang.en: 'Caretaker Ground Ops', AppLang.hi: 'केयरटेकर कार्य मोड'},
+    'owner_mode': {AppLang.en: 'Owner View', AppLang.hi: 'मालिक व्यू'},
+    'ground_ops_mode': {AppLang.en: 'Ground Ops', AppLang.hi: 'ग्राउंड ऑप्स'},
     'switch_to_ground_ops': {AppLang.en: 'Ground Ops', AppLang.hi: 'ग्राउंड ऑप्स'},
-    'back_to_owner': {AppLang.en: 'Owner Tower', AppLang.hi: 'मालिक डैशबोर्ड'},
+    'back_to_owner': {AppLang.en: 'Owner', AppLang.hi: 'मालिक'},
 
     // Owner Tabs
     'tab_overview': {AppLang.en: 'Overview', AppLang.hi: 'डैशबोर्ड'},
@@ -42,7 +42,7 @@ class L10n {
     'tab_properties': {AppLang.en: 'Rooms', AppLang.hi: 'कमरे'},
     'tab_money': {AppLang.en: 'Money', AppLang.hi: 'पेमेंट्स'},
     'tab_approvals': {AppLang.en: 'Approvals', AppLang.hi: 'स्वीकृति'},
-    'tab_finance': {AppLang.en: 'Finance & P&L', AppLang.hi: 'वित्त व आय-व्यय'},
+    'tab_finance': {AppLang.en: 'Finance', AppLang.hi: 'वित्त'},
     'tab_ops': {AppLang.en: 'Operations', AppLang.hi: 'ग्राउंड ऑप्स'},
     'tab_manage': {AppLang.en: 'Manage', AppLang.hi: 'सेटिंग्स'},
 
@@ -64,10 +64,10 @@ class L10n {
     'app_version': {AppLang.en: 'App Version', AppLang.hi: 'ऐप संस्करण'},
 
     // Caretaker Tabs
-    'tab_tasks': {AppLang.en: 'Daily Tasks', AppLang.hi: 'दैनिक कार्य'},
+    'tab_tasks': {AppLang.en: 'Work Pad', AppLang.hi: 'दैनिक कार्य'},
     'tab_meters': {AppLang.en: 'Sub-Meters', AppLang.hi: 'सब-मीटर'},
     'tab_cash': {AppLang.en: 'Cash Ledger', AppLang.hi: 'कैश खाता'},
-    'tab_caretaker_ops': {AppLang.en: 'Ops & Visitors', AppLang.hi: 'संचालन व आगंतुक'},
+    'tab_caretaker_ops': {AppLang.en: 'Operations', AppLang.hi: 'संचालन'},
 
     // Tenant Tabs
     'tab_stay': {AppLang.en: 'Living Pass', AppLang.hi: 'लिविंग पास'},

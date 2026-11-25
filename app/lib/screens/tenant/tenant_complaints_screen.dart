@@ -1,7 +1,8 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
 import '../../core/app_controller.dart';
+import '../../core/photo_helper.dart';
 import '../../core/theme.dart';
 import '../../widgets/common_widgets.dart';
 
@@ -22,13 +23,14 @@ class TenantComplaintsScreen extends StatelessWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => AlertDialog(
-          title: Text(ctrl.t('raise_complaint')),
+          title: const Text('Raise Maintenance Ticket', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 DropdownButtonFormField<String>(
                   initialValue: category,
+                  isExpanded: true,
                   items: const [
                     DropdownMenuItem(value: 'Electrical', child: Text('Electrical / AC')),
                     DropdownMenuItem(value: 'Plumbing', child: Text('Plumbing / Water')),
@@ -41,9 +43,10 @@ class TenantComplaintsScreen extends StatelessWidget {
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   initialValue: priority,
+                  isExpanded: true,
                   items: const [
-                    DropdownMenuItem(value: 'normal', child: Text('Normal')),
-                    DropdownMenuItem(value: 'urgent', child: Text('Urgent')),
+                    DropdownMenuItem(value: 'normal', child: Text('Normal (48h SLA)')),
+                    DropdownMenuItem(value: 'urgent', child: Text('Urgent (24h SLA)')),
                   ],
                   onChanged: (v) => setS(() => priority = v!),
                   decoration: const InputDecoration(labelText: 'Priority'),
@@ -54,17 +57,14 @@ class TenantComplaintsScreen extends StatelessWidget {
                   maxLines: 3,
                   decoration: const InputDecoration(labelText: 'Describe the issue'),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 OutlinedButton.icon(
                   onPressed: () async {
-                    final x = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 75);
-                    if (x != null) {
-                      final b = await x.readAsBytes();
-                      setS(() => photoBytes = b);
-                    }
+                    final b = await pickAndCompressPhoto(ctx, title: 'Attach Issue Photo');
+                    if (b != null) setS(() => photoBytes = b);
                   },
-                  icon: Icon(photoBytes != null ? Icons.check_circle : Icons.camera_alt_rounded),
-                  label: Text(photoBytes != null ? ctrl.t('photo_attached') : 'Attach Photo'),
+                  icon: Icon(photoBytes != null ? Icons.check_circle : Icons.camera_alt_outlined),
+                  label: Text(photoBytes != null ? 'Photo Attached ✓' : 'Take / Attach Photo'),
                 ),
               ],
             ),
@@ -86,7 +86,7 @@ class TenantComplaintsScreen extends StatelessWidget {
                 );
                 if (context.mounted) showSnack(context, 'Ticket submitted!');
               },
-              child: Text(ctrl.t('raise_complaint')),
+              child: const Text('Submit Ticket'),
             ),
           ],
         ),
@@ -103,54 +103,70 @@ class TenantComplaintsScreen extends StatelessWidget {
           child: ElevatedButton.icon(
             onPressed: () => _openRaiseModal(context),
             icon: const Icon(Icons.add_circle_outline_rounded),
-            label: Text(ctrl.t('raise_complaint')),
+            label: const Text('Raise Maintenance Ticket'),
           ),
         ),
         Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: ctrl.complaints.length,
-            itemBuilder: (_, i) {
-              final k = ctrl.complaints[i];
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text('${k.category} · ${k.priority.toUpperCase()}',
-                                style: const TextStyle(fontWeight: FontWeight.w800)),
-                            StatusPill(
-                              text: k.status,
-                              color: k.status == 'resolved' ? AppTheme.success : AppTheme.warning,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Text(k.description),
-                        if (k.status == 'resolved') ...[
-                          const SizedBox(height: 8),
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: TextButton(
-                              onPressed: () => ctrl.updateComplaintStatus(k.id, 'reopened'),
-                              child: Text(ctrl.t('reopen_complaint'),
-                                  style: const TextStyle(color: AppTheme.danger, fontWeight: FontWeight.w700)),
-                            ),
+          child: ctrl.complaints.isEmpty
+              ? const Center(
+                  child: Text('No complaints raised yet.', style: TextStyle(color: AppTheme.textSecondary)),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: ctrl.complaints.length,
+                  itemBuilder: (_, i) {
+                    final k = ctrl.complaints[i];
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      '${k.category} · ${k.priority.toUpperCase()}',
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                                    ),
+                                  ),
+                                  StatusPill(
+                                    text: k.status,
+                                    color: k.status == 'resolved' ? AppTheme.success : AppTheme.warning,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Text(k.description, style: const TextStyle(fontSize: 13)),
+                              const SizedBox(height: 6),
+                              Text(
+                                'Logged ${DateFormat('dd MMM, hh:mm a').format(k.createdAt)}',
+                                style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary),
+                              ),
+                              if (k.status == 'resolved') ...[
+                                const SizedBox(height: 8),
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: TextButton(
+                                    onPressed: () => ctrl.updateComplaintStatus(k.id, 'reopened'),
+                                    child: const Text(
+                                      'Reopen Issue',
+                                      style: TextStyle(color: AppTheme.danger, fontWeight: FontWeight.w600),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
-                        ],
-                      ],
-                    ),
-                  ),
+                        ),
+                      ),
+                    );
+                  },
                 ),
-              );
-            },
-          ),
         ),
       ],
     );
