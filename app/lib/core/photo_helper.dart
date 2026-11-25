@@ -60,9 +60,9 @@ Future<Uint8List?> pickAndCompressPhoto(
   final picker = ImagePicker();
   final xfile = await picker.pickImage(
     source: source,
-    maxWidth: 1280,
-    maxHeight: 1280,
-    imageQuality: 78,
+    maxWidth: 960,
+    maxHeight: 960,
+    imageQuality: 65,
   );
   if (xfile == null) return null;
 
@@ -70,9 +70,9 @@ Future<Uint8List?> pickAndCompressPhoto(
   try {
     final compressed = await FlutterImageCompress.compressWithList(
       rawBytes,
-      minWidth: 1080,
-      minHeight: 1080,
-      quality: 68,
+      minWidth: 800,
+      minHeight: 800,
+      quality: 58,
     );
     return compressed.isNotEmpty ? Uint8List.fromList(compressed) : rawBytes;
   } catch (_) {

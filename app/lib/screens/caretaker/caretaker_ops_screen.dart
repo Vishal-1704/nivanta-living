@@ -209,8 +209,11 @@ class _CaretakerOpsScreenState extends State<CaretakerOpsScreen> {
       child: Column(
         children: [
           TabBar(
-            labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
-            unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 12.5),
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            labelPadding: const EdgeInsets.symmetric(horizontal: 14),
+            labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+            unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
             tabs: [
               Tab(text: 'Issues (${openIssues.length})'),
               Tab(text: 'Visitors (${activeVisitors.length})'),

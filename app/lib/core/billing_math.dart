@@ -64,4 +64,20 @@ class BillingMath {
   }) {
     return double.parse((cashCollected - expenses - handedOver).toStringAsFixed(2));
   }
+
+  /// Explains clearly when monthly rent generates & when the PG grace window ends.
+  static String cycleSummary({
+    required DateTime joinDate,
+    required String billingCycle,
+    required int graceDays,
+  }) {
+    final g = graceDays < 0 ? 0 : graceDays;
+    if (billingCycle == 'join_date') {
+      final d = joinDate.day;
+      final endDay = d == 1 ? 30 : d - 1;
+      final dueDay = ((d - 1 + g) % 28) + 1;
+      return 'Monthly ${d}th–${endDay}th · Grace $g d (due by ${dueDay}th)';
+    }
+    return '1st–1st calendar · Grace $g d (due by ${1 + g}th)';
+  }
 }

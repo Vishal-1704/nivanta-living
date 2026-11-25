@@ -76,8 +76,8 @@ class OwnerHomeScreen extends StatelessWidget {
 
     final pendingPays = ctrl.payments.where((p) => p.status == 'pending_verification').toList();
     final pendingMeters = ctrl.meterReadings.where((m) => m.status == 'pending_owner').toList();
-    final openComplaints = ctrl.complaints.where((k) => k.status != 'resolved').toList();
     final pendingSettlements = ctrl.settlements.where((s) => s.status == 'pending_owner').toList();
+    final pendingTransfers = ctrl.roomTransfers.where((t) => t.status == 'pending').toList();
     final pendingInvoices = ctrl.invoices.where((inv) => inv.balanceDue > 0).toList();
     final cashInHand = ctrl.cashInHandForProperty(null);
 
@@ -87,14 +87,14 @@ class OwnerHomeScreen extends StatelessWidget {
         : 100;
 
     final primary = ctrl.brand.primaryColor;
-    final attentionCount = pendingPays.length + pendingMeters.length + pendingSettlements.length + openComplaints.length;
+    final approvalCount = pendingPays.length + pendingMeters.length + pendingSettlements.length + pendingTransfers.length;
 
     return RefreshIndicator(
-      onRefresh: ctrl.loadWorkspace,
+      onRefresh: () => ctrl.loadWorkspace(quiet: true),
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
-          // 1. 10-Second Health Pulse Card (Zero Technical Jargon)
+          // 1. Calm Operational Pulse Card
           Container(
             padding: const EdgeInsets.all(18),
             decoration: AppTheme.obsidianMetalCard(primary),
@@ -105,7 +105,7 @@ class OwnerHomeScreen extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'TODAY\'S SUMMARY · ${ctrl.properties.length} PGs',
+                      'PG PULSE · ${ctrl.properties.length} ${ctrl.properties.length == 1 ? 'PG' : 'PGs'}',
                       style: const TextStyle(
                         color: AppTheme.textSecondary,
                         fontSize: 11,
@@ -113,7 +113,7 @@ class OwnerHomeScreen extends StatelessWidget {
                         letterSpacing: 0.4,
                       ),
                     ),
-                    StatusPill(text: '$occPct% Filled', color: AppTheme.success),
+                    StatusPill(text: '$occPct% Occupied', color: AppTheme.success),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -125,7 +125,7 @@ class OwnerHomeScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text(
-                            'Occupied Beds',
+                            'Active Residents',
                             style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
                           ),
                           const SizedBox(height: 2),
@@ -166,12 +166,12 @@ class OwnerHomeScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
 
-                // Rent Collection Bar
+                // Collection Progress Bar
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     const Text(
-                      'Rent Collected',
+                      'Monthly Collection',
                       style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
                     ),
                     Text(
@@ -179,7 +179,7 @@ class OwnerHomeScreen extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: AppTheme.textPrimary,
+                        color: AppTheme.success,
                         fontFeatures: [FontFeature.tabularFigures()],
                       ),
                     ),
@@ -200,11 +200,11 @@ class OwnerHomeScreen extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'Pending: ${inrFormat.format(ctrl.totalPendingRent)}',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppTheme.warning),
+                      'Remaining cycle: ${inrFormat.format(ctrl.totalPendingRent)}',
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppTheme.textSecondary),
                     ),
                     Text(
-                      'With Caretaker: ${inrFormat.format(cashInHand)}',
+                      'Cash with Staff: ${inrFormat.format(cashInHand)}',
                       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppTheme.textSecondary),
                     ),
                   ],
@@ -276,171 +276,61 @@ class OwnerHomeScreen extends StatelessWidget {
             ),
           ),
 
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
 
-          // 2. "Needs Your Attention" — 1-Tap Owner Decisions (Zero Data Entry!)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          // 2. Crisp 2x2 Quick Shortcuts (Positive Action Hub)
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: 1.75,
             children: [
-              const Text(
-                'Needs Your Attention',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
+              _QuickActionCard(
+                icon: Icons.verified_rounded,
+                iconBg: approvalCount > 0 ? AppTheme.dangerBg : AppTheme.successBg,
+                iconColor: approvalCount > 0 ? AppTheme.danger : AppTheme.success,
+                title: 'Approvals',
+                subtitle: approvalCount > 0 ? '$approvalCount awaiting review' : 'All caught up ✓',
+                onTap: () => onJumpToTab(2),
               ),
-              if (attentionCount > 0)
-                StatusPill(text: '$attentionCount Pending', color: AppTheme.warning),
+              _QuickActionCard(
+                icon: Icons.account_balance_wallet_rounded,
+                iconBg: AppTheme.successBg,
+                iconColor: AppTheme.success,
+                title: 'Rent & Expenses',
+                subtitle: inrFormat.format(ctrl.totalCollectedThisMonth),
+                onTap: () => onJumpToTab(3),
+              ),
+              _QuickActionCard(
+                icon: Icons.hotel_rounded,
+                iconBg: AppTheme.infoBg,
+                iconColor: AppTheme.info,
+                title: 'Rooms & Leads',
+                subtitle: '$vacantBeds Vacant · ${ctrl.leads.length} Leads',
+                onTap: () => onJumpToTab(1),
+              ),
+              _QuickActionCard(
+                icon: Icons.engineering_rounded,
+                iconBg: primary.withValues(alpha: 0.1),
+                iconColor: primary,
+                title: 'Caretaker Mode',
+                subtitle: 'Add tenant / meter',
+                onTap: () => ctrl.setOwnerGroundOps(true),
+              ),
             ],
           ),
-          const SizedBox(height: 8),
-
-          if (attentionCount == 0 && cashInHand <= 0)
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppTheme.successBg,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppTheme.successBorder),
-              ),
-              child: const Row(
-                children: [
-                  Icon(Icons.check_circle_rounded, color: AppTheme.success, size: 20),
-                  SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'All clear. Your caretaker has zero pending approvals or open issues.',
-                      style: TextStyle(fontSize: 13, color: AppTheme.textPrimary, fontWeight: FontWeight.w500),
-                    ),
-                  ),
-                ],
-              ),
-            )
-          else ...[
-            if (pendingPays.isNotEmpty)
-              ...pendingPays.take(2).map((p) {
-                final ten = ctrl.tenancyById(p.tenancyId);
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'UPI Check · ${inrFormat.format(p.amount)}',
-                                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                                ),
-                                Text(
-                                  '${ten?.tenantName ?? 'Tenant'} · UTR ${p.utrNumber}',
-                                  style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
-                                ),
-                              ],
-                            ),
-                          ),
-                          FilledButton(
-                            onPressed: ctrl.busy ? null : () => ctrl.verifyPayment(p.id, true),
-                            child: const Text('Confirm'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              }),
-            if (pendingMeters.isNotEmpty)
-              ...pendingMeters.take(2).map((m) => Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Meter Photo · ${ctrl.roomLabel(m.roomId)}',
-                                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                                  ),
-                                  Text(
-                                    '${m.units.toStringAsFixed(0)} kWh · ${inrFormat.format(m.perTenantShare)}/bed',
-                                    style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            if (m.photoUrl.isNotEmpty)
-                              IconButton(
-                                tooltip: 'View Meter Photo',
-                                onPressed: () => showImagePreviewDialog(context, m.photoUrl, 'Meter Photo'),
-                                icon: const Icon(Icons.photo_outlined, size: 20),
-                              ),
-                            FilledButton(
-                              onPressed: ctrl.busy ? null : () => ctrl.publishMeterReading(m.id),
-                              child: const Text('Publish'),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  )),
-            if (cashInHand > 0)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Card(
-                  child: ListTile(
-                    title: Text(
-                      'Cash with Caretaker: ${inrFormat.format(cashInHand)}',
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                    ),
-                    subtitle: const Text('Tap to mark cash handed over to you', style: TextStyle(fontSize: 12)),
-                    trailing: FilledButton(
-                      onPressed: () => onJumpToTab(2),
-                      child: const Text('Settle'),
-                    ),
-                  ),
-                ),
-              ),
-            if (openComplaints.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Card(
-                  child: ListTile(
-                    leading: const CircleAvatar(
-                      backgroundColor: AppTheme.dangerBg,
-                      child: Icon(Icons.build_rounded, size: 18, color: AppTheme.danger),
-                    ),
-                    title: Text(
-                      '${openComplaints.length} Open Maintenance ${openComplaints.length == 1 ? 'Issue' : 'Issues'}',
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                    ),
-                    subtitle: Text(
-                      openComplaints.first.description,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                    trailing: TextButton(
-                      onPressed: () => ctrl.setOwnerGroundOps(true),
-                      child: const Text('Open Ops'),
-                    ),
-                  ),
-                ),
-              ),
-          ],
 
           const SizedBox(height: 14),
 
-          // 3. Pending Rent Tenants (Direct 1-Tap WhatsApp / Call without digging)
+          // 3. Upcoming / Pending Rent Follow-Up
           if (pendingInvoices.isNotEmpty) ...[
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Text(
-                  'Pending Rent',
+                  'Rent Follow-Up',
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
                 ),
                 TextButton(
@@ -463,8 +353,8 @@ class OwnerHomeScreen extends StatelessWidget {
                       style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                     ),
                     subtitle: Text(
-                      '${ten != null ? ctrl.roomLabel(ten.roomId) : '-'} · Due ${inrFormat.format(inv.balanceDue)}',
-                      style: const TextStyle(fontSize: 12, color: AppTheme.warning, fontWeight: FontWeight.w500),
+                      '${ten != null ? ctrl.roomLabel(ten.roomId) : '-'} · Balance ${inrFormat.format(inv.balanceDue)}',
+                      style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary, fontWeight: FontWeight.w500),
                     ),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -494,50 +384,6 @@ class OwnerHomeScreen extends StatelessWidget {
             }),
             const SizedBox(height: 10),
           ],
-
-          // 4. Crisp 2x2 Quick Shortcuts (Zero Ellipsis!)
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: 1.75,
-            children: [
-              _QuickActionCard(
-                icon: Icons.verified_rounded,
-                iconBg: AppTheme.warningBg,
-                iconColor: AppTheme.warning,
-                title: 'Approvals',
-                subtitle: '${pendingPays.length} UPI · ${pendingMeters.length} Meters',
-                onTap: () => onJumpToTab(2),
-              ),
-              _QuickActionCard(
-                icon: Icons.account_balance_wallet_rounded,
-                iconBg: AppTheme.successBg,
-                iconColor: AppTheme.success,
-                title: 'Rent & Expenses',
-                subtitle: inrFormat.format(ctrl.totalCollectedThisMonth),
-                onTap: () => onJumpToTab(3),
-              ),
-              _QuickActionCard(
-                icon: Icons.hotel_rounded,
-                iconBg: AppTheme.infoBg,
-                iconColor: AppTheme.info,
-                title: 'Rooms & Leads',
-                subtitle: '$vacantBeds Vacant · ${ctrl.leads.length} Leads',
-                onTap: () => onJumpToTab(1),
-              ),
-              _QuickActionCard(
-                icon: Icons.engineering_rounded,
-                iconBg: primary.withValues(alpha: 0.1),
-                iconColor: primary,
-                title: 'Caretaker Mode',
-                subtitle: 'Add tenant / meter',
-                onTap: () => ctrl.setOwnerGroundOps(true),
-              ),
-            ],
-          ),
 
           const SizedBox(height: 16),
 

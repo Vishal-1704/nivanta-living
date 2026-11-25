@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../../core/app_controller.dart';
+import '../../core/billing_math.dart';
 import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../widgets/common_widgets.dart';
@@ -21,6 +23,8 @@ class CaretakerHomeScreen extends StatelessWidget {
     final phoneCtrl = TextEditingController();
     final rentCtrl = TextEditingController();
     final depCtrl = TextEditingController();
+    String cycle = 'first_to_first';
+    DateTime joinDate = DateTime.now();
 
     void syncDefaults(PgBed b) {
       final room = ctrl.rooms.firstWhere((r) => r.id == b.roomId, orElse: () => ctrl.rooms.first);
@@ -36,89 +40,137 @@ class CaretakerHomeScreen extends StatelessWidget {
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setS) => Padding(
-          padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text('Quick Tenant Check-In', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<PgBed>(
-                  initialValue: selectedBed,
-                  isExpanded: true,
-                  items: vacantBeds
-                      .map((b) => DropdownMenuItem(
-                            value: b,
-                            child: Text(ctrl.bedLabelById(b.id), overflow: TextOverflow.ellipsis),
-                          ))
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) {
-                      setS(() {
-                        selectedBed = v;
-                        syncDefaults(v);
-                      });
-                    }
-                  },
-                  decoration: const InputDecoration(labelText: 'Select Vacant Bed'),
-                ),
-                const SizedBox(height: 10),
-                TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Tenant Name')),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: phoneCtrl,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(labelText: '10-Digit Mobile Number'),
-                ),
-                const SizedBox(height: 10),
-                Row(
+        builder: (ctx, setS) {
+          final pgGrace = ctrl.graceDaysForProperty(selectedBed.propertyId);
+          return SafeArea(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      child: TextField(
-                        controller: rentCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Rent (₹/mo)'),
+                    const Text('Quick Tenant Check-In', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<PgBed>(
+                      initialValue: selectedBed,
+                      isExpanded: true,
+                      items: vacantBeds
+                          .map((b) => DropdownMenuItem(
+                                value: b,
+                                child: Text(ctrl.bedLabelById(b.id), overflow: TextOverflow.ellipsis),
+                              ))
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) {
+                          setS(() {
+                            selectedBed = v;
+                            syncDefaults(v);
+                          });
+                        }
+                      },
+                      decoration: const InputDecoration(labelText: 'Select Vacant Bed'),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Tenant Name')),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: phoneCtrl,
+                      keyboardType: TextInputType.phone,
+                      decoration: const InputDecoration(labelText: '10-Digit Mobile Number'),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: rentCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(labelText: 'Rent (₹/mo)'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: depCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(labelText: 'Deposit (₹)'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    InkWell(
+                      onTap: () async {
+                        final picked = await showDatePicker(
+                          context: ctx,
+                          initialDate: joinDate,
+                          firstDate: DateTime(2020),
+                          lastDate: DateTime.now().add(const Duration(days: 30)),
+                        );
+                        if (picked != null) setS(() => joinDate = picked);
+                      },
+                      borderRadius: BorderRadius.circular(12),
+                      child: InputDecorator(
+                        decoration: const InputDecoration(
+                          labelText: 'Move-In / Joining Date (Editable if joined earlier)',
+                          suffixIcon: Icon(Icons.calendar_today_outlined, size: 18),
+                        ),
+                        child: Text(DateFormat('dd MMM yyyy').format(joinDate), style: const TextStyle(fontSize: 14)),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: depCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Deposit (₹)'),
-                      ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        ChoiceChip(
+                          label: const Text('1st – 1st', style: TextStyle(fontSize: 12)),
+                          selected: cycle == 'first_to_first',
+                          onSelected: (_) => setS(() => cycle = 'first_to_first'),
+                        ),
+                        ChoiceChip(
+                          label: const Text('Join-to-Join Date', style: TextStyle(fontSize: 12)),
+                          selected: cycle == 'join_date',
+                          onSelected: (_) => setS(() => cycle = 'join_date'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      BillingMath.cycleSummary(joinDate: joinDate, billingCycle: cycle, graceDays: pgGrace),
+                      style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary),
+                    ),
+                    const SizedBox(height: 14),
+                    ElevatedButton(
+                      onPressed: () async {
+                        if (nameCtrl.text.trim().isEmpty) return;
+                        Navigator.pop(ctx);
+                        try {
+                          await ctrl.checkInTenant(
+                            bed: selectedBed,
+                            tenantName: nameCtrl.text,
+                            tenantPhone: phoneCtrl.text,
+                            monthlyRent: double.tryParse(rentCtrl.text) ?? 8500,
+                            securityDeposit: double.tryParse(depCtrl.text) ?? 8500,
+                            billingCycle: cycle,
+                            graceDays: pgGrace,
+                            joinDate: joinDate,
+                            initialPassword: phoneCtrl.text.trim().length >= 6 ? phoneCtrl.text.trim() : '123456',
+                          );
+                          if (context.mounted) showSnack(context, 'Tenant checked in!');
+                        } catch (e) {
+                          if (context.mounted) showSnack(context, e.toString(), isError: true);
+                        }
+                      },
+                      child: const Text('Check-In Tenant'),
                     ),
                   ],
                 ),
-                const SizedBox(height: 14),
-                ElevatedButton(
-                  onPressed: () async {
-                    if (nameCtrl.text.trim().isEmpty) return;
-                    Navigator.pop(ctx);
-                    try {
-                      await ctrl.checkInTenant(
-                        bed: selectedBed,
-                        tenantName: nameCtrl.text,
-                        tenantPhone: phoneCtrl.text,
-                        monthlyRent: double.tryParse(rentCtrl.text) ?? 8500,
-                        securityDeposit: double.tryParse(depCtrl.text) ?? 8500,
-                        billingCycle: 'first_to_first',
-                        graceDays: 7,
-                        initialPassword: phoneCtrl.text.trim().length >= 6 ? phoneCtrl.text.trim() : '123456',
-                      );
-                      if (context.mounted) showSnack(context, 'Tenant checked in!');
-                    } catch (e) {
-                      if (context.mounted) showSnack(context, e.toString(), isError: true);
-                    }
-                  },
-                  child: const Text('Check-In Tenant'),
-                ),
-              ],
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }

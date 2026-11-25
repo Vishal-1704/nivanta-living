@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../../core/app_controller.dart';
+import '../../core/billing_math.dart';
 import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../widgets/common_widgets.dart';
@@ -21,90 +23,106 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
   bool _compactMatrix = true;
 
   void _openFilterSheet(BuildContext context) {
-
     final c = widget.ctrl;
     String? tempProp = _selectedPropertyId;
     String tempBed = _bedFilter;
 
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setS) => Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        builder: (ctx, setS) => SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.78),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text('Filter Rooms', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-                  TextButton(
-                    onPressed: () => setS(() {
-                      tempProp = null;
-                      tempBed = 'all';
-                    }),
-                    child: const Text('Reset'),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Filter Rooms', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                      TextButton(
+                        onPressed: () => setS(() {
+                          tempProp = null;
+                          tempBed = 'all';
+                        }),
+                        child: const Text('Reset'),
+                      ),
+                    ],
+                  ),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (c.properties.length > 1) ...[
+                            const SizedBox(height: 8),
+                            const Text('Property',
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                ChoiceChip(
+                                  label: const Text('All Properties'),
+                                  selected: tempProp == null,
+                                  onSelected: (_) => setS(() => tempProp = null),
+                                ),
+                                ...c.properties.map((p) => ChoiceChip(
+                                      label: Text(p.name),
+                                      selected: tempProp == p.id,
+                                      onSelected: (_) => setS(() => tempProp = p.id),
+                                    )),
+                              ],
+                            ),
+                          ],
+                          const SizedBox(height: 14),
+                          const Text('Room / Bed Availability',
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final f in [
+                                ('all', 'All Rooms'),
+                                ('vacant', 'Has Vacant Bed'),
+                                ('occupied', 'Occupied'),
+                                ('notice', 'On Notice'),
+                              ])
+                                ChoiceChip(
+                                  label: Text(f.$2),
+                                  selected: tempBed == f.$1,
+                                  onSelected: (_) => setS(() => tempBed = f.$1),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  ElevatedButton(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      setState(() {
+                        if (_selectedPropertyId != tempProp) _selectedFloor = null;
+                        _selectedPropertyId = tempProp;
+                        _bedFilter = tempBed;
+                      });
+                    },
+                    child: const Text('Apply Filter'),
                   ),
                 ],
               ),
-              if (c.properties.length > 1) ...[
-                const SizedBox(height: 8),
-                const Text('Property', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    ChoiceChip(
-                      label: const Text('All Properties'),
-                      selected: tempProp == null,
-                      onSelected: (_) => setS(() => tempProp = null),
-                    ),
-                    ...c.properties.map((p) => ChoiceChip(
-                          label: Text(p.name),
-                          selected: tempProp == p.id,
-                          onSelected: (_) => setS(() => tempProp = p.id),
-                        )),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 14),
-              const Text('Room / Bed Availability',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final f in [
-                    ('all', 'All Rooms'),
-                    ('vacant', 'Has Vacant Bed'),
-                    ('occupied', 'Occupied'),
-                    ('notice', 'On Notice'),
-                  ])
-                    ChoiceChip(
-                      label: Text(f.$2),
-                      selected: tempBed == f.$1,
-                      onSelected: (_) => setS(() => tempBed = f.$1),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.pop(ctx);
-                  setState(() {
-                    if (_selectedPropertyId != tempProp) _selectedFloor = null;
-                    _selectedPropertyId = tempProp;
-                    _bedFilter = tempBed;
-                  });
-                },
-                child: const Text('Apply Filter'),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -249,114 +267,153 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
   }
 
   void _openCheckInSheet(PgRoom room, PgBed bed) {
+    final c = widget.ctrl;
     final nameCtrl = TextEditingController();
     final phoneCtrl = TextEditingController();
     final passCtrl = TextEditingController();
     final emailCtrl = TextEditingController();
     final rentCtrl = TextEditingController(text: room.defaultRent.toStringAsFixed(0));
     final depCtrl = TextEditingController(text: room.defaultRent.toStringAsFixed(0));
-    final graceCtrl = TextEditingController(text: '7');
+    final pgGrace = c.graceDaysForProperty(bed.propertyId);
     String cycle = 'first_to_first';
+    DateTime joinDate = DateTime.now();
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setS) => Padding(
-          padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  '${widget.ctrl.t('checkin_tenant')} · RM ${room.roomNo}-${bed.bedLabel}',
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
-                ),
-                const SizedBox(height: 12),
-                TextField(controller: nameCtrl, decoration: InputDecoration(labelText: widget.ctrl.t('full_name'))),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: phoneCtrl,
-                  keyboardType: TextInputType.phone,
-                  decoration: InputDecoration(labelText: widget.ctrl.t('phone_10')),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: passCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Tenant Login PIN/Password (Optional, min 6)',
+        builder: (ctx, setS) => SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    '${c.t('checkin_tenant')} · RM ${room.roomNo}-${bed.bedLabel}',
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
                   ),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: emailCtrl,
-                  decoration: InputDecoration(labelText: widget.ctrl.t('email_optional')),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: rentCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: InputDecoration(labelText: widget.ctrl.t('monthly_rent')),
+                  const SizedBox(height: 12),
+                  TextField(controller: nameCtrl, decoration: InputDecoration(labelText: c.t('full_name'))),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: phoneCtrl,
+                    keyboardType: TextInputType.phone,
+                    decoration: InputDecoration(labelText: c.t('phone_10')),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: passCtrl,
+                    decoration: const InputDecoration(labelText: 'Tenant Login PIN/Password (Optional, min 6)'),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: emailCtrl,
+                    decoration: InputDecoration(labelText: c.t('email_optional')),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: rentCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: InputDecoration(labelText: c.t('monthly_rent')),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: depCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: InputDecoration(labelText: widget.ctrl.t('security_deposit')),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: depCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: InputDecoration(labelText: c.t('security_deposit')),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  initialValue: cycle,
-                  isExpanded: true,
-                  items: [
-                    DropdownMenuItem(value: 'first_to_first', child: Text(widget.ctrl.t('cycle_first'), overflow: TextOverflow.ellipsis)),
-                    DropdownMenuItem(value: 'join_date', child: Text(widget.ctrl.t('cycle_join'), overflow: TextOverflow.ellipsis)),
-                  ],
-                  onChanged: (v) => setS(() => cycle = v!),
-                  decoration: InputDecoration(labelText: widget.ctrl.t('billing_cycle')),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: graceCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Grace Buffer Days (e.g. 7)'),
-                ),
-                const SizedBox(height: 16),
-                ElevatedButton(
-                  onPressed: () async {
-                    if (nameCtrl.text.trim().isEmpty) return;
-                    Navigator.pop(ctx);
-                    try {
-                      await widget.ctrl.checkInTenant(
-                        bed: bed,
-                        tenantName: nameCtrl.text,
-                        tenantPhone: phoneCtrl.text,
-                        monthlyRent: double.tryParse(rentCtrl.text) ?? room.defaultRent,
-                        securityDeposit: double.tryParse(depCtrl.text) ?? room.defaultRent,
-                        billingCycle: cycle,
-                        graceDays: int.tryParse(graceCtrl.text) ?? 7,
-                        initialPassword: passCtrl.text,
-                        tenantEmail: emailCtrl.text,
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  InkWell(
+                    onTap: () async {
+                      final picked = await showDatePicker(
+                        context: ctx,
+                        initialDate: joinDate,
+                        firstDate: DateTime(2020),
+                        lastDate: DateTime.now().add(const Duration(days: 30)),
                       );
-                      if (mounted) showSnack(context, 'Tenant checked in!');
-                    } catch (e) {
-                      if (mounted) showSnack(context, e.toString(), isError: true);
-                    }
-                  },
-                  child: Text('${widget.ctrl.t('checkin_tenant')} →'),
-                ),
-              ],
+                      if (picked != null) setS(() => joinDate = picked);
+                    },
+                    borderRadius: BorderRadius.circular(12),
+                    child: InputDecorator(
+                      decoration: const InputDecoration(
+                        labelText: 'Move-In / Joining Date (Editable for past joiners)',
+                        suffixIcon: Icon(Icons.calendar_today_outlined, size: 18),
+                      ),
+                      child: Text(DateFormat('dd MMM yyyy').format(joinDate), style: const TextStyle(fontSize: 14)),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  const Text('Billing Cycle',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppTheme.textSecondary)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ChoiceChip(
+                        label: const Text('1st – 1st (Calendar)', style: TextStyle(fontSize: 12)),
+                        selected: cycle == 'first_to_first',
+                        onSelected: (_) => setS(() => cycle = 'first_to_first'),
+                      ),
+                      ChoiceChip(
+                        label: const Text('Join-to-Join Date', style: TextStyle(fontSize: 12)),
+                        selected: cycle == 'join_date',
+                        onSelected: (_) => setS(() => cycle = 'join_date'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: AppTheme.daylightCanvas,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppTheme.surfaceBorder),
+                    ),
+                    child: Text(
+                      BillingMath.cycleSummary(joinDate: joinDate, billingCycle: cycle, graceDays: pgGrace),
+                      style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  ElevatedButton(
+                    onPressed: () async {
+                      if (nameCtrl.text.trim().isEmpty) return;
+                      Navigator.pop(ctx);
+                      try {
+                        await c.checkInTenant(
+                          bed: bed,
+                          tenantName: nameCtrl.text,
+                          tenantPhone: phoneCtrl.text,
+                          monthlyRent: double.tryParse(rentCtrl.text) ?? room.defaultRent,
+                          securityDeposit: double.tryParse(depCtrl.text) ?? room.defaultRent,
+                          billingCycle: cycle,
+                          graceDays: pgGrace,
+                          joinDate: joinDate,
+                          initialPassword: passCtrl.text,
+                          tenantEmail: emailCtrl.text,
+                        );
+                        if (mounted) showSnack(context, 'Tenant checked in!');
+                      } catch (e) {
+                        if (mounted) showSnack(context, e.toString(), isError: true);
+                      }
+                    },
+                    child: Text('${c.t('checkin_tenant')} →'),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -367,104 +424,149 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
   void _openTenantInspectorSheet(PgTenancy ten) {
     final c = widget.ctrl;
     final rentCtrl = TextEditingController(text: ten.monthlyRent.toStringAsFixed(0));
-    final graceCtrl = TextEditingController(text: ten.graceDays.toString());
+    final pgGrace = c.graceDaysForProperty(ten.propertyId);
     String cycle = ten.billingCycle;
+    DateTime joinDate = ten.joinDate;
     final vacantBeds = c.beds.where((b) => b.status == 'vacant').toList();
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setS) => Padding(
-          padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(ten.tenantName, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-                    StatusPill(text: 'Deposit ${inrFormat.format(ten.securityDeposit)}', color: AppTheme.success),
-                  ],
-                ),
-                Text('Phone: ${ten.tenantPhone} · ${c.bedLabelById(ten.bedId)}',
-                    style: const TextStyle(fontSize: 12, color: AppTheme.muted)),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: rentCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(labelText: c.t('monthly_rent')),
-                ),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  initialValue: cycle,
-                  isExpanded: true,
-                  items: [
-                    DropdownMenuItem(value: 'first_to_first', child: Text(c.t('cycle_first'), overflow: TextOverflow.ellipsis)),
-                    DropdownMenuItem(value: 'join_date', child: Text(c.t('cycle_join'), overflow: TextOverflow.ellipsis)),
-                  ],
-                  onChanged: (v) => setS(() => cycle = v!),
-                  decoration: InputDecoration(labelText: c.t('billing_cycle')),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: graceCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Grace Buffer Days'),
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: () {
-                        c.shareOnWhatsApp(
-                          phone: ten.tenantPhone,
-                          message:
-                              'Namaste ${ten.tenantName}, your monthly PG dues at ${c.brand.appName} (${c.bedLabelById(ten.bedId)}) are ready in the app. Please pay via Owner UPI ${c.org?.ownerUpiId ?? ''} and submit your 12-digit UTR.',
-                        );
-                      },
-                      icon: const Icon(Icons.chat_rounded, size: 16, color: AppTheme.success),
-                      label: Text(c.t('share_whatsapp')),
+        builder: (ctx, setS) => SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(ten.tenantName,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+                      ),
+                      const SizedBox(width: 8),
+                      StatusPill(text: 'Deposit ${inrFormat.format(ten.securityDeposit)}', color: AppTheme.success),
+                    ],
+                  ),
+                  Text('Phone: ${ten.tenantPhone} · ${c.bedLabelById(ten.bedId)}',
+                      style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: rentCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(labelText: c.t('monthly_rent')),
+                  ),
+                  const SizedBox(height: 10),
+                  InkWell(
+                    onTap: () async {
+                      final picked = await showDatePicker(
+                        context: ctx,
+                        initialDate: joinDate,
+                        firstDate: DateTime(2020),
+                        lastDate: DateTime.now().add(const Duration(days: 30)),
+                      );
+                      if (picked != null) setS(() => joinDate = picked);
+                    },
+                    borderRadius: BorderRadius.circular(12),
+                    child: InputDecorator(
+                      decoration: const InputDecoration(
+                        labelText: 'Joining Date',
+                        suffixIcon: Icon(Icons.calendar_today_outlined, size: 18),
+                      ),
+                      child: Text(DateFormat('dd MMM yyyy').format(joinDate), style: const TextStyle(fontSize: 14)),
                     ),
-                    if (vacantBeds.isNotEmpty)
+                  ),
+                  const SizedBox(height: 10),
+                  const Text('Billing Cycle',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppTheme.textSecondary)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ChoiceChip(
+                        label: const Text('1st – 1st (Calendar)', style: TextStyle(fontSize: 12)),
+                        selected: cycle == 'first_to_first',
+                        onSelected: (_) => setS(() => cycle = 'first_to_first'),
+                      ),
+                      ChoiceChip(
+                        label: const Text('Join-to-Join Date', style: TextStyle(fontSize: 12)),
+                        selected: cycle == 'join_date',
+                        onSelected: (_) => setS(() => cycle = 'join_date'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: AppTheme.daylightCanvas,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppTheme.surfaceBorder),
+                    ),
+                    child: Text(
+                      BillingMath.cycleSummary(joinDate: joinDate, billingCycle: cycle, graceDays: pgGrace),
+                      style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          c.shareOnWhatsApp(
+                            phone: ten.tenantPhone,
+                            message:
+                                'Namaste ${ten.tenantName}, your monthly PG dues at ${c.brand.appName} (${c.bedLabelById(ten.bedId)}) are ready in the app. Please pay via Owner UPI ${c.org?.ownerUpiId ?? ''} and submit your 12-digit UTR.',
+                          );
+                        },
+                        icon: const Icon(Icons.chat_rounded, size: 16, color: AppTheme.success),
+                        label: Text(c.t('share_whatsapp')),
+                      ),
+                      if (vacantBeds.isNotEmpty)
+                        OutlinedButton.icon(
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            _openTransferSheet(ten, vacantBeds);
+                          },
+                          icon: const Icon(Icons.swap_horiz_rounded, size: 16),
+                          label: Text(c.t('room_transfer')),
+                        ),
                       OutlinedButton.icon(
                         onPressed: () {
                           Navigator.pop(ctx);
-                          _openTransferSheet(ten, vacantBeds);
+                          _openSettlementSheet(ten);
                         },
-                        icon: const Icon(Icons.swap_horiz_rounded, size: 16),
-                        label: Text(c.t('room_transfer')),
+                        icon: const Icon(Icons.account_balance_rounded, size: 16, color: AppTheme.danger),
+                        label: Text(c.t('deposit_settlement')),
                       ),
-                    OutlinedButton.icon(
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        _openSettlementSheet(ten);
-                      },
-                      icon: const Icon(Icons.account_balance_rounded, size: 16, color: AppTheme.danger),
-                      label: Text(c.t('deposit_settlement')),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                ElevatedButton(
-                  onPressed: () async {
-                    Navigator.pop(ctx);
-                    await c.updateTenantRules(
-                      tenancyId: ten.id,
-                      billingCycle: cycle,
-                      monthlyRent: double.tryParse(rentCtrl.text) ?? ten.monthlyRent,
-                      graceDays: int.tryParse(graceCtrl.text) ?? ten.graceDays,
-                    );
-                  },
-                  child: Text(c.t('save_changes')),
-                ),
-              ],
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  ElevatedButton(
+                    onPressed: () async {
+                      Navigator.pop(ctx);
+                      await c.updateTenantRules(
+                        tenancyId: ten.id,
+                        billingCycle: cycle,
+                        monthlyRent: double.tryParse(rentCtrl.text) ?? ten.monthlyRent,
+                        graceDays: pgGrace,
+                        joinDate: joinDate,
+                      );
+                    },
+                    child: Text(c.t('save_changes')),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -909,224 +1011,278 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                             ],
                           ),
                         ),
-                      // Room Matrix (10 rows for 30 rooms/floor) OR Detailed Cards
+                      // Room Matrix (sorted naturally & grouped by Property + Floor) OR Detailed Cards
                       Expanded(
                         child: filteredRooms.isEmpty
                             ? const Center(
                                 child: Text('No rooms match your filter.', style: TextStyle(color: AppTheme.textSecondary)),
                               )
-                            : _compactMatrix
-                                ? GridView.builder(
-                                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-                                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                                      crossAxisCount: 3,
-                                      crossAxisSpacing: 8,
-                                      mainAxisSpacing: 8,
-                                      childAspectRatio: 1.08,
-                                    ),
-                                    itemCount: filteredRooms.length,
-                                    itemBuilder: (_, i) {
-                                      final r = filteredRooms[i];
-                                      final rBeds = c.beds.where((b) => b.roomId == r.id).toList();
-                                      final freeCount = rBeds
+                            : Builder(
+                                builder: (_) {
+                                  int roomNumVal(String s) {
+                                    final m = RegExp(r'\d+').firstMatch(s);
+                                    return m != null ? (int.tryParse(m.group(0)!) ?? 999999) : 999999;
+                                  }
+
+                                  final propOrder = {
+                                    for (var i = 0; i < c.properties.length; i++) c.properties[i].id: i,
+                                  };
+                                  final sorted = List<PgRoom>.from(filteredRooms)
+                                    ..sort((a, b) {
+                                      final pa = propOrder[a.propertyId] ?? 999;
+                                      final pb = propOrder[b.propertyId] ?? 999;
+                                      if (pa != pb) return pa.compareTo(pb);
+                                      if (a.floorNo != b.floorNo) return a.floorNo.compareTo(b.floorNo);
+                                      final na = roomNumVal(a.roomNo);
+                                      final nb = roomNumVal(b.roomNo);
+                                      if (na != nb) return na.compareTo(nb);
+                                      return a.roomNo.compareTo(b.roomNo);
+                                    });
+
+                                  final grouped = <String, List<PgRoom>>{};
+                                  for (final r in sorted) {
+                                    final key = '${r.propertyId}::${r.floorNo}';
+                                    grouped.putIfAbsent(key, () => []).add(r);
+                                  }
+                                  final sections = grouped.values.toList();
+
+                                  return ListView.builder(
+                                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
+                                    itemCount: sections.length,
+                                    itemBuilder: (_, secIdx) {
+                                      final secRooms = sections[secIdx];
+                                      final first = secRooms.first;
+                                      final secRoomIds = secRooms.map((r) => r.id).toSet();
+                                      final secBeds = c.beds.where((b) => secRoomIds.contains(b.roomId)).toList();
+                                      final secFree = secBeds
                                           .where((b) => c.activeTenancyForBed(b.id) == null && b.status != 'occupied')
                                           .length;
-                                      final hasNotice = rBeds.any((b) => b.status == 'notice');
-                                      final Color badgeCol = hasNotice
-                                          ? AppTheme.warning
-                                          : (freeCount > 0 ? primary : AppTheme.success);
-                                      final String badgeTxt = hasNotice
-                                          ? 'Notice'
-                                          : (freeCount > 0 ? '$freeCount Free' : 'Full');
 
-                                      return InkWell(
-                                        onTap: () => _openRoomBedsSheet(r, heldBedIds),
-                                        borderRadius: BorderRadius.circular(14),
-                                        child: Container(
-                                          padding: const EdgeInsets.all(10),
-                                          decoration: BoxDecoration(
-                                            color: Colors.white,
-                                            borderRadius: BorderRadius.circular(14),
-                                            border: Border.all(
-                                              color: freeCount > 0
-                                                  ? primary.withValues(alpha: 0.35)
-                                                  : AppTheme.surfaceBorder,
-                                            ),
-                                          ),
-                                          child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                            children: [
-                                              Row(
-                                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                                children: [
-                                                  Flexible(
-                                                    child: Text(
-                                                      r.roomNo,
-                                                      overflow: TextOverflow.ellipsis,
-                                                      style: const TextStyle(
-                                                        fontSize: 15,
-                                                        fontWeight: FontWeight.w700,
-                                                        color: AppTheme.textPrimary,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                  Container(
-                                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                                                    decoration: BoxDecoration(
-                                                      color: badgeCol.withValues(alpha: 0.12),
-                                                      borderRadius: BorderRadius.circular(6),
-                                                    ),
-                                                    child: Text(
-                                                      badgeTxt,
-                                                      style: TextStyle(
-                                                        fontSize: 9.5,
-                                                        fontWeight: FontWeight.w600,
-                                                        color: badgeCol,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                              // Bed indicator dots
-                                              Wrap(
-                                                spacing: 4,
-                                                runSpacing: 4,
-                                                children: rBeds.map((b) {
-                                                  final ten = c.activeTenancyForBed(b.id);
-                                                  final isOcc = ten != null;
-                                                  final isNotice = b.status == 'notice';
-                                                  final isHold = !isOcc && heldBedIds.contains(b.id);
-                                                  final dotCol = isNotice
-                                                      ? AppTheme.warning
-                                                      : (isHold
-                                                          ? AppTheme.info
-                                                          : (isOcc ? AppTheme.success : AppTheme.surfaceBorder));
-                                                  return Container(
-                                                    width: 11,
-                                                    height: 11,
-                                                    decoration: BoxDecoration(
-                                                      color: isOcc || isNotice || isHold ? dotCol : Colors.transparent,
-                                                      shape: BoxShape.circle,
-                                                      border: Border.all(
-                                                        color: isOcc || isNotice || isHold ? dotCol : AppTheme.textMuted,
-                                                        width: 1.5,
-                                                      ),
-                                                    ),
-                                                  );
-                                                }).toList(),
-                                              ),
-                                              Text(
-                                                '${inrFormat.format(r.defaultRent)} · ${r.lastMeterReading.toStringAsFixed(0)}u',
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(
-                                                  fontSize: 10.5,
-                                                  color: AppTheme.textSecondary,
-                                                  fontFeatures: [FontFeature.tabularFigures()],
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                  )
-                                : ListView.builder(
-                                    padding: const EdgeInsets.all(16),
-                                    itemCount: filteredRooms.length,
-                                    itemBuilder: (_, i) {
-                                      final r = filteredRooms[i];
-                                      final rBeds = c.beds.where((b) => b.roomId == r.id).toList();
-                                      final occCount = rBeds
-                                          .where((b) => c.activeTenancyForBed(b.id) != null || b.status == 'occupied')
-                                          .length;
-                                      return Padding(
-                                        padding: const EdgeInsets.only(bottom: 12),
-                                        child: Card(
-                                          child: Padding(
-                                            padding: const EdgeInsets.all(14),
-                                            child: Column(
-                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                      return Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          if (secIdx > 0) const Divider(height: 22, color: AppTheme.surfaceBorder),
+                                          Padding(
+                                            padding: const EdgeInsets.only(bottom: 8, top: 2),
+                                            child: Row(
                                               children: [
-                                                Row(
-                                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                                  children: [
-                                                    Expanded(
-                                                      child: Row(
-                                                        children: [
-                                                          Container(
-                                                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                                                            decoration: BoxDecoration(
-                                                              color: primary.withValues(alpha: 0.12),
-                                                              borderRadius: BorderRadius.circular(8),
-                                                            ),
-                                                            child: Text(
-                                                              'Rm ${r.roomNo}',
-                                                              style: TextStyle(
-                                                                color: primary,
-                                                                fontWeight: FontWeight.w700,
-                                                                fontSize: 12,
-                                                              ),
-                                                            ),
-                                                          ),
-                                                          const SizedBox(width: 8),
-                                                          Flexible(
-                                                            child: Text(
-                                                              c.propertyName(r.propertyId),
-                                                              overflow: TextOverflow.ellipsis,
-                                                              style: const TextStyle(
-                                                                fontWeight: FontWeight.w500,
-                                                                fontSize: 12,
-                                                                color: AppTheme.textSecondary,
-                                                              ),
-                                                            ),
-                                                          ),
-                                                        ],
-                                                      ),
+                                                Expanded(
+                                                  child: Text(
+                                                    '${c.propertyName(first.propertyId)} · Floor ${first.floorNo}',
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: const TextStyle(
+                                                      fontSize: 12.5,
+                                                      fontWeight: FontWeight.w600,
+                                                      color: AppTheme.textSecondary,
                                                     ),
-                                                    const SizedBox(width: 8),
-                                                    Container(
-                                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                                      decoration: BoxDecoration(
-                                                        color: AppTheme.daylightCanvas,
-                                                        borderRadius: BorderRadius.circular(8),
-                                                        border: Border.all(color: AppTheme.surfaceBorder),
-                                                      ),
-                                                      child: Text(
-                                                        '${r.lastMeterReading.toStringAsFixed(0)} kWh · $occCount/${rBeds.length}',
-                                                        style: const TextStyle(
-                                                          fontSize: 11,
-                                                          fontWeight: FontWeight.w600,
-                                                          color: AppTheme.textPrimary,
-                                                          fontFeatures: [FontFeature.tabularFigures()],
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ],
+                                                  ),
                                                 ),
-                                                const SizedBox(height: 10),
-                                                LayoutBuilder(
-                                                  builder: (ctx, constraints) {
-                                                    final cardW = rBeds.length == 1
-                                                        ? constraints.maxWidth
-                                                        : (constraints.maxWidth - 8) / 2;
-                                                    return Wrap(
-                                                      spacing: 8,
-                                                      runSpacing: 8,
-                                                      children: rBeds
-                                                          .map((b) => _buildBedCard(r, b, cardW, heldBedIds, primary))
-                                                          .toList(),
-                                                    );
-                                                  },
+                                                Text(
+                                                  '${secRooms.length} rms · $secFree/${secBeds.length} free',
+                                                  style: TextStyle(
+                                                    fontSize: 11.5,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: secFree > 0 ? primary : AppTheme.success,
+                                                  ),
                                                 ),
                                               ],
                                             ),
                                           ),
-                                        ),
+                                          if (_compactMatrix)
+                                            GridView.builder(
+                                              shrinkWrap: true,
+                                              physics: const NeverScrollableScrollPhysics(),
+                                              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                                                crossAxisCount: 3,
+                                                crossAxisSpacing: 8,
+                                                mainAxisSpacing: 8,
+                                                childAspectRatio: 1.08,
+                                              ),
+                                              itemCount: secRooms.length,
+                                              itemBuilder: (_, i) {
+                                                final r = secRooms[i];
+                                                final rBeds = c.beds.where((b) => b.roomId == r.id).toList();
+                                                final freeCount = rBeds
+                                                    .where((b) => c.activeTenancyForBed(b.id) == null && b.status != 'occupied')
+                                                    .length;
+                                                final hasNotice = rBeds.any((b) => b.status == 'notice');
+                                                final Color badgeCol = hasNotice
+                                                    ? AppTheme.warning
+                                                    : (freeCount > 0 ? primary : AppTheme.success);
+                                                final String badgeTxt = hasNotice
+                                                    ? 'Notice'
+                                                    : (freeCount > 0 ? '$freeCount Free' : 'Full');
+
+                                                return InkWell(
+                                                  onTap: () => _openRoomBedsSheet(r, heldBedIds),
+                                                  borderRadius: BorderRadius.circular(14),
+                                                  child: Container(
+                                                    padding: const EdgeInsets.all(10),
+                                                    decoration: BoxDecoration(
+                                                      color: Colors.white,
+                                                      borderRadius: BorderRadius.circular(14),
+                                                      border: Border.all(
+                                                        color: freeCount > 0
+                                                            ? primary.withValues(alpha: 0.35)
+                                                            : AppTheme.surfaceBorder,
+                                                      ),
+                                                    ),
+                                                    child: Column(
+                                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                                      children: [
+                                                        Row(
+                                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                                          children: [
+                                                            Flexible(
+                                                              child: Text(
+                                                                r.roomNo,
+                                                                overflow: TextOverflow.ellipsis,
+                                                                style: const TextStyle(
+                                                                  fontSize: 15,
+                                                                  fontWeight: FontWeight.w700,
+                                                                  color: AppTheme.textPrimary,
+                                                                ),
+                                                              ),
+                                                            ),
+                                                            Container(
+                                                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                                              decoration: BoxDecoration(
+                                                                color: badgeCol.withValues(alpha: 0.12),
+                                                                borderRadius: BorderRadius.circular(6),
+                                                              ),
+                                                              child: Text(
+                                                                badgeTxt,
+                                                                style: TextStyle(
+                                                                  fontSize: 9.5,
+                                                                  fontWeight: FontWeight.w600,
+                                                                  color: badgeCol,
+                                                                ),
+                                                              ),
+                                                            ),
+                                                          ],
+                                                        ),
+                                                        Wrap(
+                                                          spacing: 4,
+                                                          runSpacing: 4,
+                                                          children: rBeds.map((b) {
+                                                            final ten = c.activeTenancyForBed(b.id);
+                                                            final isOcc = ten != null;
+                                                            final isNotice = b.status == 'notice';
+                                                            final isHold = !isOcc && heldBedIds.contains(b.id);
+                                                            final dotCol = isNotice
+                                                                ? AppTheme.warning
+                                                                : (isHold
+                                                                    ? AppTheme.info
+                                                                    : (isOcc ? AppTheme.success : AppTheme.surfaceBorder));
+                                                            return Container(
+                                                              width: 11,
+                                                              height: 11,
+                                                              decoration: BoxDecoration(
+                                                                color: isOcc || isNotice || isHold ? dotCol : Colors.transparent,
+                                                                shape: BoxShape.circle,
+                                                                border: Border.all(
+                                                                  color: isOcc || isNotice || isHold ? dotCol : AppTheme.textMuted,
+                                                                  width: 1.5,
+                                                                ),
+                                                              ),
+                                                            );
+                                                          }).toList(),
+                                                        ),
+                                                        Text(
+                                                          '${inrFormat.format(r.defaultRent)} · ${r.lastMeterReading.toStringAsFixed(0)}u',
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow.ellipsis,
+                                                          style: const TextStyle(
+                                                            fontSize: 10.5,
+                                                            color: AppTheme.textSecondary,
+                                                            fontFeatures: [FontFeature.tabularFigures()],
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                );
+                                              },
+                                            )
+                                          else
+                                            ...secRooms.map((r) {
+                                              final rBeds = c.beds.where((b) => b.roomId == r.id).toList();
+                                              final occCount = rBeds
+                                                  .where((b) => c.activeTenancyForBed(b.id) != null || b.status == 'occupied')
+                                                  .length;
+                                              return Padding(
+                                                padding: const EdgeInsets.only(bottom: 10),
+                                                child: Card(
+                                                  child: Padding(
+                                                    padding: const EdgeInsets.all(14),
+                                                    child: Column(
+                                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                                      children: [
+                                                        Row(
+                                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                                          children: [
+                                                            Container(
+                                                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                                                              decoration: BoxDecoration(
+                                                                color: primary.withValues(alpha: 0.12),
+                                                                borderRadius: BorderRadius.circular(8),
+                                                              ),
+                                                              child: Text(
+                                                                'Rm ${r.roomNo}',
+                                                                style: TextStyle(
+                                                                  color: primary,
+                                                                  fontWeight: FontWeight.w700,
+                                                                  fontSize: 12,
+                                                                ),
+                                                              ),
+                                                            ),
+                                                            Container(
+                                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                                              decoration: BoxDecoration(
+                                                                color: AppTheme.daylightCanvas,
+                                                                borderRadius: BorderRadius.circular(8),
+                                                                border: Border.all(color: AppTheme.surfaceBorder),
+                                                              ),
+                                                              child: Text(
+                                                                '${r.lastMeterReading.toStringAsFixed(0)} kWh · $occCount/${rBeds.length}',
+                                                                style: const TextStyle(
+                                                                  fontSize: 11,
+                                                                  fontWeight: FontWeight.w600,
+                                                                  color: AppTheme.textPrimary,
+                                                                  fontFeatures: [FontFeature.tabularFigures()],
+                                                                ),
+                                                              ),
+                                                            ),
+                                                          ],
+                                                        ),
+                                                        const SizedBox(height: 10),
+                                                        LayoutBuilder(
+                                                          builder: (ctx, constraints) {
+                                                            final cardW = rBeds.length == 1
+                                                                ? constraints.maxWidth
+                                                                : (constraints.maxWidth - 8) / 2;
+                                                            return Wrap(
+                                                              spacing: 8,
+                                                              runSpacing: 8,
+                                                              children: rBeds
+                                                                  .map((b) => _buildBedCard(r, b, cardW, heldBedIds, primary))
+                                                                  .toList(),
+                                                            );
+                                                          },
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ),
+                                              );
+                                            }),
+                                        ],
                                       );
                                     },
-                                  ),
+                                  );
+                                },
+                              ),
                       ),
                     ],
                   ),

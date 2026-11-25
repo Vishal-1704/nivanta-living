@@ -130,13 +130,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               leading: Icon(Icons.apartment_rounded, color: primary),
                               title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                               subtitle: Text(
-                                '${p.city} · ₹${p.electricityRate.toStringAsFixed(0)}/kWh · $roomCount rooms ($bedCount beds)',
+                                '${p.city} · ₹${p.electricityRate.toStringAsFixed(0)}/kWh · ${p.defaultGraceDays}d grace · $roomCount rooms ($bedCount beds)',
                                 style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
                               ),
-                              trailing: TextButton.icon(
-                                onPressed: () => showAddRoomSheet(context, c, initialPropertyId: p.id),
-                                icon: const Icon(Icons.add_rounded, size: 16),
-                                label: const Text('Room'),
+                              onTap: () => showEditPropertySettingsSheet(context, c, p),
+                              trailing: Wrap(
+                                spacing: 2,
+                                children: [
+                                  IconButton(
+                                    tooltip: 'Edit PG Rate & Grace Buffer',
+                                    icon: const Icon(Icons.tune_rounded, size: 18),
+                                    onPressed: () => showEditPropertySettingsSheet(context, c, p),
+                                  ),
+                                  TextButton.icon(
+                                    onPressed: () => showAddRoomSheet(context, c, initialPropertyId: p.id),
+                                    icon: const Icon(Icons.add_rounded, size: 16),
+                                    label: const Text('Room'),
+                                  ),
+                                ],
                               ),
                             ),
                           ],

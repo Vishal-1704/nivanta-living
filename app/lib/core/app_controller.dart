@@ -212,17 +212,24 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> loadWorkspace() async {
+  Future<void> loadWorkspace({bool quiet = false}) async {
     final uid = _sb.auth.currentUser?.id;
     if (uid == null) return;
     currentUser = _sb.auth.currentUser;
-    loading = true;
-    caretakerUnassigned = false;
-    errorMessage = null;
-    notifyListeners();
+    if (!quiet) {
+      loading = true;
+      caretakerUnassigned = false;
+      errorMessage = null;
+      notifyListeners();
+    }
 
     try {
-      final prof = await _sb.from('profiles').select().eq('user_id', uid).maybeSingle();
+      final boot = await Future.wait<dynamic>(<Future<dynamic>>[
+        _sb.from('profiles').select().eq('user_id', uid).maybeSingle(),
+        _sb.from('org_memberships').select().eq('user_id', uid).eq('is_active', true),
+      ]);
+
+      final prof = boot[0] as Map<String, dynamic>?;
       if (prof != null) {
         userFullName = (prof['full_name'] ?? '') as String;
         userPhone = (prof['phone'] ?? '') as String;
@@ -230,12 +237,7 @@ class AppController extends ChangeNotifier {
         if (prof['preferred_lang'] == 'hi') lang = AppLang.hi;
       }
 
-      final memRows = await _sb
-          .from('org_memberships')
-          .select()
-          .eq('user_id', uid)
-          .eq('is_active', true);
-
+      final memRows = boot[1] as List;
       if (memRows.isEmpty) {
         needsOrgSetup = true;
         loading = false;
@@ -249,15 +251,12 @@ class AppController extends ChangeNotifier {
       role = mem['role'] as String;
       assignedPropertyId = mem['assigned_property_id'] as String?;
 
-      final orgRow = await _sb.from('organizations').select().eq('id', orgId).single();
-      org = PgOrganization.fromMap(orgRow);
-      brand = _baseBrand.copyWith(
-        appName: org!.name,
-        primaryColor: BrandConfig.parseHexColor(org!.primaryColor, _baseBrand.primaryColor),
-        accentColor: BrandConfig.parseHexColor(org!.accentColor, _baseBrand.accentColor),
-      );
+      // Parallelize org fetch + all workspace tables + role-specific tables into ONE round-trip batch!
+      final isStaff = role == 'owner' || role == 'caretaker';
+      final isOwner = role == 'owner';
 
-      final results = await Future.wait([
+      final futures = <Future<dynamic>>[
+        _sb.from('organizations').select().eq('id', orgId).single(),
         _sb.from('properties').select().eq('org_id', orgId).order('created_at'),
         _sb.from('rooms').select().eq('org_id', orgId).order('floor_no').order('room_no'),
         _sb.from('beds').select().eq('org_id', orgId).order('bed_label'),
@@ -273,9 +272,23 @@ class AppController extends ChangeNotifier {
         _sb.from('room_transfers').select().eq('org_id', orgId).order('created_at', ascending: false),
         _sb.from('settlements').select().eq('org_id', orgId).order('created_at', ascending: false),
         _sb.from('leave_requests').select().eq('org_id', orgId).order('created_at', ascending: false),
-      ]);
+        if (isStaff) _sb.from('leads').select().eq('org_id', orgId).order('created_at', ascending: false),
+        if (isOwner) _sb.from('staff_expenses').select().eq('org_id', orgId).order('created_at', ascending: false),
+        if (isOwner) _sb.from('audit_logs').select().eq('org_id', orgId).order('created_at', ascending: false).limit(40),
+        if (isOwner) _sb.from('org_memberships').select().eq('org_id', orgId).eq('is_active', true),
+      ];
 
-      final allProps = (results[0] as List).map((e) => PgProperty.fromMap(e)).toList();
+      final results = await Future.wait(futures);
+
+      final orgRow = results[0] as Map<String, dynamic>;
+      org = PgOrganization.fromMap(orgRow);
+      brand = _baseBrand.copyWith(
+        appName: org!.name,
+        primaryColor: BrandConfig.parseHexColor(org!.primaryColor, _baseBrand.primaryColor),
+        accentColor: BrandConfig.parseHexColor(org!.accentColor, _baseBrand.accentColor),
+      );
+
+      final allProps = (results[1] as List).map((e) => PgProperty.fromMap(e)).toList();
 
       // Strict Caretaker-to-PG scoping: a caretaker operates ONLY the PG assigned by the Owner.
       String? caretakerPropId;
@@ -320,36 +333,31 @@ class AppController extends ChangeNotifier {
       properties = caretakerPropId == null
           ? allProps
           : allProps.where((p) => p.id == caretakerPropId).toList();
-      rooms = scopeRows(results[1]).map((e) => PgRoom.fromMap(e)).toList();
-      beds = scopeRows(results[2]).map((e) => PgBed.fromMap(e)).toList();
-      tenancies = scopeRows(results[3]).map((e) => PgTenancy.fromMap(e)).toList();
-      meterReadings = scopeRows(results[4]).map((e) => PgMeterReading.fromMap(e)).toList();
-      invoices = scopeRows(results[5]).map((e) => PgInvoice.fromMap(e)).toList();
-      payments = scopeRows(results[6]).map((e) => PgPayment.fromMap(e)).toList();
-      cashEntries = scopeRows(results[7]).map((e) => PgCashEntry.fromMap(e)).toList();
-      complaints = scopeRows(results[8]).map((e) => PgComplaint.fromMap(e)).toList();
-      visitors = scopeRows(results[9]).map((e) => PgVisitor.fromMap(e)).toList();
-      notices = scopeRows(results[10], allowNullProp: true).map((e) => PgNotice.fromMap(e)).toList();
-      documents = scopeRows(results[11], allowNullProp: true).map((e) => PgDocumentItem.fromMap(e)).toList();
-      roomTransfers = scopeRows(results[12]).map((e) => PgRoomTransfer.fromMap(e)).toList();
-      settlements = scopeRows(results[13]).map((e) => PgSettlement.fromMap(e)).toList();
-      leaveRequests = scopeRows(results[14]).map((e) => PgLeaveRequest.fromMap(e)).toList();
+      rooms = scopeRows(results[2]).map((e) => PgRoom.fromMap(e)).toList();
+      beds = scopeRows(results[3]).map((e) => PgBed.fromMap(e)).toList();
+      tenancies = scopeRows(results[4]).map((e) => PgTenancy.fromMap(e)).toList();
+      meterReadings = scopeRows(results[5]).map((e) => PgMeterReading.fromMap(e)).toList();
+      invoices = scopeRows(results[6]).map((e) => PgInvoice.fromMap(e)).toList();
+      payments = scopeRows(results[7]).map((e) => PgPayment.fromMap(e)).toList();
+      cashEntries = scopeRows(results[8]).map((e) => PgCashEntry.fromMap(e)).toList();
+      complaints = scopeRows(results[9]).map((e) => PgComplaint.fromMap(e)).toList();
+      visitors = scopeRows(results[10]).map((e) => PgVisitor.fromMap(e)).toList();
+      notices = scopeRows(results[11], allowNullProp: true).map((e) => PgNotice.fromMap(e)).toList();
+      documents = scopeRows(results[12], allowNullProp: true).map((e) => PgDocumentItem.fromMap(e)).toList();
+      roomTransfers = scopeRows(results[13]).map((e) => PgRoomTransfer.fromMap(e)).toList();
+      settlements = scopeRows(results[14]).map((e) => PgSettlement.fromMap(e)).toList();
+      leaveRequests = scopeRows(results[15]).map((e) => PgLeaveRequest.fromMap(e)).toList();
 
-      if (role == 'owner' || role == 'caretaker') {
-        final leadRows = await _sb.from('leads').select().eq('org_id', orgId).order('created_at', ascending: false);
-        leads = scopeRows(leadRows).map((e) => PgLead.fromMap(e)).toList();
+      int idx = 16;
+      if (isStaff) {
+        leads = scopeRows(results[idx++]).map((e) => PgLead.fromMap(e)).toList();
       }
 
-      if (role == 'owner') {
-        final extra = await Future.wait([
-          _sb.from('staff_expenses').select().eq('org_id', orgId).order('created_at', ascending: false),
-          _sb.from('audit_logs').select().eq('org_id', orgId).order('created_at', ascending: false).limit(40),
-          _sb.from('org_memberships').select().eq('org_id', orgId).eq('is_active', true),
-        ]);
-        staffExpenses = (extra[0] as List).map((e) => PgStaffExpense.fromMap(e)).toList();
-        auditLogs = (extra[1] as List).map((e) => PgAuditLog.fromMap(e)).toList();
+      if (isOwner) {
+        staffExpenses = (results[idx++] as List).map((e) => PgStaffExpense.fromMap(e)).toList();
+        auditLogs = (results[idx++] as List).map((e) => PgAuditLog.fromMap(e)).toList();
 
-        final orgMems = extra[2] as List;
+        final orgMems = results[idx++] as List;
         final uids = orgMems.map((m) => m['user_id'] as String).toSet().toList();
         final profs = uids.isEmpty
             ? <dynamic>[]
@@ -401,11 +409,19 @@ class AppController extends ChangeNotifier {
     return _sb.storage.from('pg-evidence').getPublicUrl(path);
   }
 
+  int graceDaysForProperty(String propertyId) {
+    for (final p in properties) {
+      if (p.id == propertyId) return p.defaultGraceDays;
+    }
+    return 7;
+  }
+
   Future<void> addProperty({
     required String name,
     required String city,
     required String address,
     required double electricityRate,
+    int defaultGraceDays = 7,
   }) async {
     await _runGuarded(() async {
       await _sb.from('properties').insert({
@@ -414,8 +430,29 @@ class AppController extends ChangeNotifier {
         'city': city.trim(),
         'address': address.trim(),
         'electricity_rate': electricityRate,
+        'default_grace_days': defaultGraceDays,
       });
-      await loadWorkspace();
+      await loadWorkspace(quiet: true);
+    });
+  }
+
+  Future<void> updatePropertySettings({
+    required String propertyId,
+    required double electricityRate,
+    required int defaultGraceDays,
+  }) async {
+    await _runGuarded(() async {
+      await _sb.from('properties').update({
+        'electricity_rate': electricityRate,
+        'default_grace_days': defaultGraceDays,
+      }).eq('id', propertyId);
+      // Sync PG-wide grace buffer onto active tenancies of this PG
+      await _sb
+          .from('tenancies')
+          .update({'grace_days': defaultGraceDays})
+          .eq('property_id', propertyId)
+          .neq('status', 'checked_out');
+      await loadWorkspace(quiet: true);
     });
   }
 
@@ -461,13 +498,16 @@ class AppController extends ChangeNotifier {
     required double monthlyRent,
     required double securityDeposit,
     required String billingCycle,
-    required int graceDays,
+    int? graceDays,
+    DateTime? joinDate,
     String? initialPassword,
     String? tenantEmail,
   }) async {
     await _runGuarded(() async {
       String? tenantUid;
       final normPhone = _normalizePhone(tenantPhone);
+      final effectiveGrace = graceDays ?? graceDaysForProperty(bed.propertyId);
+      final effectiveJoin = joinDate ?? DateTime.now();
 
       if (initialPassword != null && initialPassword.trim().length >= 6 && normPhone.length == 10) {
         final resp = await _sb.functions.invoke('manage-member', body: {
@@ -485,7 +525,6 @@ class AppController extends ChangeNotifier {
         }
       }
 
-      final now = DateTime.now();
       final tenRow = await _sb.from('tenancies').insert({
         'org_id': org!.id,
         'property_id': bed.propertyId,
@@ -497,8 +536,8 @@ class AppController extends ChangeNotifier {
         'monthly_rent': monthlyRent,
         'security_deposit': securityDeposit,
         'billing_cycle': billingCycle,
-        'grace_days': graceDays,
-        'join_date': DateFormat('yyyy-MM-dd').format(now),
+        'grace_days': effectiveGrace,
+        'join_date': DateFormat('yyyy-MM-dd').format(effectiveJoin),
         'status': 'active',
       }).select().single();
 
@@ -506,10 +545,10 @@ class AppController extends ChangeNotifier {
 
       final firstRent = BillingMath.calculateFirstCycleRent(
         monthlyRent: monthlyRent,
-        joinDate: now,
+        joinDate: effectiveJoin,
         billingCycle: billingCycle,
       );
-      final monthKey = DateFormat('yyyy-MM').format(now);
+      final monthKey = DateFormat('yyyy-MM').format(DateTime.now());
       await _sb.from('invoices').insert({
         'org_id': org!.id,
         'property_id': bed.propertyId,
@@ -522,7 +561,7 @@ class AppController extends ChangeNotifier {
         'status': 'unpaid',
       });
 
-      await loadWorkspace();
+      await loadWorkspace(quiet: true);
     });
   }
 
@@ -530,15 +569,17 @@ class AppController extends ChangeNotifier {
     required String tenancyId,
     required String billingCycle,
     required double monthlyRent,
-    required int graceDays,
+    int? graceDays,
+    DateTime? joinDate,
   }) async {
     await _runGuarded(() async {
       await _sb.from('tenancies').update({
         'billing_cycle': billingCycle,
         'monthly_rent': monthlyRent,
-        'grace_days': graceDays,
+        'grace_days': ?graceDays,
+        if (joinDate != null) 'join_date': DateFormat('yyyy-MM-dd').format(joinDate),
       }).eq('id', tenancyId);
-      await loadWorkspace();
+      await loadWorkspace(quiet: true);
     });
   }
 
@@ -819,8 +860,37 @@ class AppController extends ChangeNotifier {
 
   Future<void> publishMeterReading(String readingId) async {
     await _runGuarded(() async {
-      await _sb.rpc('publish_meter_reading', params: {'p_reading_id': readingId});
-      await loadWorkspace();
+      // Optimistic local UI update so taps respond immediately
+      meterReadings = meterReadings
+          .map((m) => m.id == readingId
+              ? PgMeterReading(
+                  id: m.id,
+                  orgId: m.orgId,
+                  propertyId: m.propertyId,
+                  roomId: m.roomId,
+                  previousReading: m.previousReading,
+                  currentReading: m.currentReading,
+                  units: m.units,
+                  ratePerUnit: m.ratePerUnit,
+                  totalAmount: m.totalAmount,
+                  occupiedCount: m.occupiedCount,
+                  perTenantShare: m.perTenantShare,
+                  photoUrl: m.photoUrl,
+                  readingType: m.readingType,
+                  status: 'published',
+                  billingMonth: m.billingMonth,
+                  createdAt: m.createdAt,
+                )
+              : m)
+          .toList();
+      notifyListeners();
+      try {
+        await _sb.rpc('publish_meter_reading', params: {'p_reading_id': readingId});
+        await loadWorkspace(quiet: true);
+      } catch (e) {
+        await loadWorkspace(quiet: true);
+        rethrow;
+      }
     });
   }
 
@@ -856,8 +926,32 @@ class AppController extends ChangeNotifier {
 
   Future<void> verifyPayment(String paymentId, bool approve) async {
     await _runGuarded(() async {
-      await _sb.rpc('verify_payment', params: {'p_payment_id': paymentId, 'p_approve': approve});
-      await loadWorkspace();
+      payments = payments
+          .map((p) => p.id == paymentId
+              ? PgPayment(
+                  id: p.id,
+                  orgId: p.orgId,
+                  propertyId: p.propertyId,
+                  invoiceId: p.invoiceId,
+                  tenancyId: p.tenancyId,
+                  amount: p.amount,
+                  mode: p.mode,
+                  utrNumber: p.utrNumber,
+                  proofUrl: p.proofUrl,
+                  receiptNo: p.receiptNo,
+                  status: approve ? 'verified' : 'flagged',
+                  createdAt: p.createdAt,
+                )
+              : p)
+          .toList();
+      notifyListeners();
+      try {
+        await _sb.rpc('verify_payment', params: {'p_payment_id': paymentId, 'p_approve': approve});
+        await loadWorkspace(quiet: true);
+      } catch (e) {
+        await loadWorkspace(quiet: true);
+        rethrow;
+      }
     });
   }
 
@@ -940,11 +1034,34 @@ class AppController extends ChangeNotifier {
 
   Future<void> updateComplaintStatus(String complaintId, String status) async {
     await _runGuarded(() async {
-      await _sb.from('complaints').update({
-        'status': status,
-        'updated_at': DateTime.now().toIso8601String(),
-      }).eq('id', complaintId);
-      await loadWorkspace();
+      complaints = complaints
+          .map((k) => k.id == complaintId
+              ? PgComplaint(
+                  id: k.id,
+                  orgId: k.orgId,
+                  propertyId: k.propertyId,
+                  roomId: k.roomId,
+                  category: k.category,
+                  priority: k.priority,
+                  description: k.description,
+                  photoUrl: k.photoUrl,
+                  status: status,
+                  slaDeadline: k.slaDeadline,
+                  createdAt: k.createdAt,
+                )
+              : k)
+          .toList();
+      notifyListeners();
+      try {
+        await _sb.from('complaints').update({
+          'status': status,
+          'updated_at': DateTime.now().toIso8601String(),
+        }).eq('id', complaintId);
+        await loadWorkspace(quiet: true);
+      } catch (e) {
+        await loadWorkspace(quiet: true);
+        rethrow;
+      }
     });
   }
 
@@ -973,8 +1090,28 @@ class AppController extends ChangeNotifier {
 
   Future<void> updateVisitorStatus(String visitorId, String status) async {
     await _runGuarded(() async {
-      await _sb.from('visitors').update({'status': status}).eq('id', visitorId);
-      await loadWorkspace();
+      visitors = visitors
+          .map((v) => v.id == visitorId
+              ? PgVisitor(
+                  id: v.id,
+                  orgId: v.orgId,
+                  propertyId: v.propertyId,
+                  visitorName: v.visitorName,
+                  visitorPhone: v.visitorPhone,
+                  purpose: v.purpose,
+                  status: status,
+                  expectedAt: v.expectedAt,
+                )
+              : v)
+          .toList();
+      notifyListeners();
+      try {
+        await _sb.from('visitors').update({'status': status}).eq('id', visitorId);
+        await loadWorkspace(quiet: true);
+      } catch (e) {
+        await loadWorkspace(quiet: true);
+        rethrow;
+      }
     });
   }
 
