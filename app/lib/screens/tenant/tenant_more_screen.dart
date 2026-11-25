@@ -161,37 +161,7 @@ class TenantMoreScreen extends StatelessWidget {
     );
   }
 
-  void _openChangePasswordSheet(BuildContext context) {
-    final passCtrl = TextEditingController();
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(ctrl.t('change_password'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 12),
-            TextField(controller: passCtrl, obscureText: true, decoration: InputDecoration(labelText: ctrl.t('password'))),
-            const SizedBox(height: 14),
-            ElevatedButton(
-              onPressed: () async {
-                if (passCtrl.text.trim().length < 6) return;
-                Navigator.pop(ctx);
-                await ctrl.changeOwnPassword(passCtrl.text.trim());
-                if (context.mounted) showSnack(context, 'Password updated!');
-              },
-              child: Text(ctrl.t('save_changes')),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  void _openChangePasswordSheet(BuildContext context) => showChangePasswordSheet(context, ctrl);
 
   @override
   Widget build(BuildContext context) {

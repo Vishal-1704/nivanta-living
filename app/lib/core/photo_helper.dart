@@ -9,6 +9,7 @@ import 'theme.dart';
 Future<Uint8List?> pickAndCompressPhoto(
   BuildContext context, {
   String title = 'Attach Photo Proof',
+  bool highResForQr = false,
 }) async {
   final source = await showModalBottomSheet<ImageSource>(
     context: context,
@@ -60,13 +61,14 @@ Future<Uint8List?> pickAndCompressPhoto(
   final picker = ImagePicker();
   final xfile = await picker.pickImage(
     source: source,
-    maxWidth: 960,
-    maxHeight: 960,
-    imageQuality: 65,
+    maxWidth: highResForQr ? 1400 : 960,
+    maxHeight: highResForQr ? 1400 : 960,
+    imageQuality: highResForQr ? 95 : 65,
   );
   if (xfile == null) return null;
 
   final rawBytes = await xfile.readAsBytes();
+  if (highResForQr) return rawBytes;
   try {
     final compressed = await FlutterImageCompress.compressWithList(
       rawBytes,

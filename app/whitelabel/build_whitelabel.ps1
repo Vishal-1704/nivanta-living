@@ -48,6 +48,22 @@ if ($IconResDir -and (Test-Path $IconResDir)) {
 
 Write-Host "Building white-label app '$AppName' ($AppId v$VersionName+$VersionCode) -> $Target" -ForegroundColor Cyan
 
+$AppIconAsset = Join-Path $AppDir "assets\brand\app_icon.png"
+$BackupIconAsset = Join-Path $env:TEMP ("nivanta_app_icon_backup_" + [guid]::NewGuid().ToString("N") + ".png")
+$ClientIconPng = if (Test-Path (Join-Path $ClientFolder "store_icon_512.png")) {
+    Join-Path $ClientFolder "store_icon_512.png"
+} elseif (Test-Path (Join-Path $ClientFolder "icon_source.png")) {
+    Join-Path $ClientFolder "icon_source.png"
+} else {
+    $null
+}
+$SwappedIcon = $false
+if ($ClientIconPng -and (Test-Path $AppIconAsset)) {
+    Copy-Item $AppIconAsset $BackupIconAsset -Force
+    Copy-Item $ClientIconPng $AppIconAsset -Force
+    $SwappedIcon = $true
+}
+
 Push-Location $AppDir
 try {
     flutter pub get
@@ -94,5 +110,9 @@ try {
     }
 }
 finally {
+    if ($SwappedIcon -and (Test-Path $BackupIconAsset)) {
+        Copy-Item $BackupIconAsset $AppIconAsset -Force
+        Remove-Item $BackupIconAsset -Force -ErrorAction SilentlyContinue
+    }
     Pop-Location
 }

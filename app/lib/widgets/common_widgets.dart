@@ -41,17 +41,26 @@ class BrandAppBar extends StatelessWidget implements PreferredSizeWidget {
         ),
         child: Row(
           children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: ctrl.brand.primaryColor,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                ctrl.brand.appName.isNotEmpty ? ctrl.brand.appName[0].toUpperCase() : 'N',
-                style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.white, fontSize: 15),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Image.asset(
+                'assets/brand/app_icon.png',
+                width: 36,
+                height: 36,
+                fit: BoxFit.cover,
+                errorBuilder: (ctx, err, stack) => Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: ctrl.brand.primaryColor,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    ctrl.brand.appName.isNotEmpty ? ctrl.brand.appName[0].toUpperCase() : 'N',
+                    style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.white, fontSize: 15),
+                  ),
+                ),
               ),
             ),
             const SizedBox(width: 10),
@@ -254,6 +263,87 @@ void showSnack(BuildContext context, String msg, {bool isError = false}) {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       content: Text(msg, style: const TextStyle(fontWeight: FontWeight.w500)),
       backgroundColor: isError ? AppTheme.danger : AppTheme.textPrimary,
+    ),
+  );
+}
+
+/// Shared Change Password / PIN sheet requiring Current + New + Confirm verification.
+void showChangePasswordSheet(BuildContext context, AppController ctrl) {
+  final oldCtrl = TextEditingController();
+  final newCtrl = TextEditingController();
+  final confirmCtrl = TextEditingController();
+  String? localErr;
+
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.white,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setS) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('Change Password / PIN', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: oldCtrl,
+                  obscureText: true,
+                  decoration: const InputDecoration(labelText: 'Current Password / PIN'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: newCtrl,
+                  obscureText: true,
+                  decoration: const InputDecoration(labelText: 'New Password / PIN (min 6 chars)'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: confirmCtrl,
+                  obscureText: true,
+                  decoration: const InputDecoration(labelText: 'Confirm New Password / PIN'),
+                ),
+                if (localErr != null) ...[
+                  const SizedBox(height: 8),
+                  Text(localErr!, style: const TextStyle(fontSize: 12, color: AppTheme.danger, fontWeight: FontWeight.w500)),
+                ],
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: () async {
+                    final oldPass = oldCtrl.text;
+                    final newPass = newCtrl.text.trim();
+                    final confPass = confirmCtrl.text.trim();
+                    if (oldPass.isEmpty) {
+                      setS(() => localErr = 'Enter your current password / PIN.');
+                      return;
+                    }
+                    if (newPass.length < 6) {
+                      setS(() => localErr = 'New password / PIN must be at least 6 characters.');
+                      return;
+                    }
+                    if (newPass != confPass) {
+                      setS(() => localErr = 'New password and confirm password do not match.');
+                      return;
+                    }
+                    Navigator.pop(ctx);
+                    try {
+                      await ctrl.changeOwnPassword(oldPassword: oldPass, newPassword: newPass);
+                      if (context.mounted) showSnack(context, 'Password / PIN updated!');
+                    } catch (e) {
+                      if (context.mounted) showSnack(context, e.toString().replaceFirst('Exception: ', ''), isError: true);
+                    }
+                  },
+                  child: const Text('Update Password / PIN'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     ),
   );
 }

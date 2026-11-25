@@ -177,17 +177,26 @@ class _LoginScreenState extends State<LoginScreen> {
                     decoration: AppTheme.obsidianMetalCard(c.brand.primaryColor),
                     child: Row(
                       children: [
-                        Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: c.brand.primaryColor,
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            c.brand.appName.isNotEmpty ? c.brand.appName[0].toUpperCase() : 'N',
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 22),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: Image.asset(
+                            'assets/brand/app_icon.png',
+                            width: 48,
+                            height: 48,
+                            fit: BoxFit.cover,
+                            errorBuilder: (ctx, err, stack) => Container(
+                              width: 48,
+                              height: 48,
+                              decoration: BoxDecoration(
+                                color: c.brand.primaryColor,
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                c.brand.appName.isNotEmpty ? c.brand.appName[0].toUpperCase() : 'N',
+                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 22),
+                              ),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 14),

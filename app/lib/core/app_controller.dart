@@ -521,18 +521,69 @@ class AppController extends ChangeNotifier {
     });
   }
 
-  Future<void> updateRecoveryEmail(String email) async {
+  Future<bool> updateRecoveryEmail(String email) async {
+    bool confirmationSent = false;
     await _runGuarded(() async {
       final clean = email.trim();
-      await _sb.auth.updateUser(UserAttributes(email: clean));
+      final valid = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(clean);
+      if (!valid) {
+        throw Exception('Enter a valid email address.');
+      }
+      final currentAuthEmail = _sb.auth.currentUser?.email?.trim() ?? '';
+      if (clean.toLowerCase() != currentAuthEmail.toLowerCase()) {
+        try {
+          await _sb.auth.updateUser(UserAttributes(email: clean));
+          confirmationSent = true;
+        } on AuthException catch (e) {
+          // Do not block saving recovery_email when auth email change is rate-limited/pending
+          if (!e.message.toLowerCase().contains('same')) {
+            rethrow;
+          }
+        }
+      }
       await _sb.from('profiles').update({'recovery_email': clean}).eq('user_id', currentUser!.id);
       userRecoveryEmail = clean;
+      await _saveSessionBackup();
     });
+    return confirmationSent;
   }
 
-  Future<void> changeOwnPassword(String newPassword) async {
+  Future<void> changeOwnPassword({
+    required String oldPassword,
+    required String newPassword,
+  }) async {
     await _runGuarded(() async {
-      await _sb.auth.updateUser(UserAttributes(password: newPassword));
+      if (oldPassword.isEmpty) {
+        throw Exception('Enter your current password / PIN.');
+      }
+      if (newPassword.trim().length < 6) {
+        throw Exception('New password / PIN must be at least 6 characters.');
+      }
+      if (oldPassword == newPassword.trim()) {
+        throw Exception('New password / PIN must differ from current password.');
+      }
+      // Verify old password server-side before changing
+      final phone = _normalizePhone(userPhone);
+      if (phone.length == 10) {
+        final resp = await _sb.functions.invoke(
+          'auth-phone-login',
+          body: {'identifier': phone, 'password': oldPassword},
+        );
+        if (resp.status != 200) {
+          throw Exception('Current password / PIN is incorrect.');
+        }
+      } else {
+        final authEmail = _sb.auth.currentUser?.email ?? '';
+        if (authEmail.isEmpty) {
+          throw Exception('Cannot verify current account credentials.');
+        }
+        try {
+          await _sb.auth.signInWithPassword(email: authEmail, password: oldPassword);
+        } catch (_) {
+          throw Exception('Current password / PIN is incorrect.');
+        }
+      }
+      await _sb.auth.updateUser(UserAttributes(password: newPassword.trim()));
     });
   }
 
@@ -809,16 +860,33 @@ class AppController extends ChangeNotifier {
     required String address,
     required double electricityRate,
     int defaultGraceDays = 7,
+    int defaultNoticeDays = 30,
+    String caretakerPhone = '',
   }) async {
     await _runGuarded(() async {
-      await _sb.from('properties').insert({
+      final cleanPhone = caretakerPhone.trim().isEmpty ? '' : _normalizePhone(caretakerPhone);
+      final base = {
         'org_id': org!.id,
         'name': name.trim(),
         'city': city.trim(),
         'address': address.trim(),
         'electricity_rate': electricityRate,
         'default_grace_days': defaultGraceDays,
-      });
+      };
+      try {
+        await _sb.from('properties').insert({
+          ...base,
+          'default_notice_days': defaultNoticeDays,
+          'caretaker_phone': cleanPhone,
+        });
+      } on PostgrestException catch (e) {
+        if (e.code == '42703' || e.message.toLowerCase().contains('column')) {
+          await _sb.from('properties').insert(base);
+          await _sb.from('organizations').update({'default_notice_days': defaultNoticeDays}).eq('id', org!.id);
+        } else {
+          rethrow;
+        }
+      }
       await loadWorkspace(quiet: true);
     });
   }
@@ -827,12 +895,32 @@ class AppController extends ChangeNotifier {
     required String propertyId,
     required double electricityRate,
     required int defaultGraceDays,
+    int? defaultNoticeDays,
+    String? caretakerPhone,
   }) async {
     await _runGuarded(() async {
-      await _sb.from('properties').update({
+      final base = {
         'electricity_rate': electricityRate,
         'default_grace_days': defaultGraceDays,
-      }).eq('id', propertyId);
+      };
+      final extended = {
+        ...base,
+        'default_notice_days': ?defaultNoticeDays,
+        if (caretakerPhone != null)
+          'caretaker_phone': caretakerPhone.trim().isEmpty ? '' : _normalizePhone(caretakerPhone),
+      };
+      try {
+        await _sb.from('properties').update(extended).eq('id', propertyId);
+      } on PostgrestException catch (e) {
+        if (e.code == '42703' || e.message.toLowerCase().contains('column')) {
+          await _sb.from('properties').update(base).eq('id', propertyId);
+          if (defaultNoticeDays != null) {
+            await _sb.from('organizations').update({'default_notice_days': defaultNoticeDays}).eq('id', org!.id);
+          }
+        } else {
+          rethrow;
+        }
+      }
       // Sync PG-wide grace buffer onto active tenancies of this PG
       await _sb
           .from('tenancies')
@@ -1713,6 +1801,24 @@ class AppController extends ChangeNotifier {
         }
         rethrow;
       }
+    });
+  }
+
+  /// Updates Owner UPI ID & Payment QR without modifying white-label branding or setup defaults.
+  Future<void> updateOwnerUpi({
+    required String upiId,
+    Uint8List? upiQrBytes,
+  }) async {
+    await _runGuarded(() async {
+      String qrUrl = org?.ownerUpiQrUrl ?? '';
+      if (upiQrBytes != null) {
+        qrUrl = await uploadEvidenceBytes('qr', upiQrBytes, 'png');
+      }
+      await _sb.from('organizations').update({
+        'owner_upi_id': upiId.trim(),
+        'owner_upi_qr_url': qrUrl,
+      }).eq('id', org!.id);
+      await loadWorkspace();
     });
   }
 

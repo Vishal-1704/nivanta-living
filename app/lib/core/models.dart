@@ -42,6 +42,8 @@ class PgProperty {
   final String address;
   final double electricityRate;
   final int defaultGraceDays;
+  final int defaultNoticeDays;
+  final String caretakerPhone;
   final int complaintSlaHours;
   final bool visitorRoomAllowed;
 
@@ -53,6 +55,8 @@ class PgProperty {
     required this.address,
     required this.electricityRate,
     this.defaultGraceDays = 7,
+    this.defaultNoticeDays = 30,
+    this.caretakerPhone = '',
     required this.complaintSlaHours,
     required this.visitorRoomAllowed,
   });
@@ -65,6 +69,8 @@ class PgProperty {
         address: (m['address'] ?? '') as String,
         electricityRate: ((m['electricity_rate'] ?? 10) as num).toDouble(),
         defaultGraceDays: (m['default_grace_days'] ?? 7) as int,
+        defaultNoticeDays: (m['default_notice_days'] ?? 30) as int,
+        caretakerPhone: (m['caretaker_phone'] ?? '') as String,
         complaintSlaHours: (m['complaint_sla_hours'] ?? 24) as int,
         visitorRoomAllowed: (m['visitor_room_allowed'] ?? true) as bool,
       );

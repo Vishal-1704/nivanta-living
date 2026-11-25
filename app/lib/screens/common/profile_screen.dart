@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/app_controller.dart';
 import '../../core/models.dart';
 import '../../core/photo_helper.dart';
+import '../../core/qr_decoder.dart';
 import '../../core/theme.dart';
 import '../../widgets/common_widgets.dart';
 import '../../widgets/pg_setup_sheets.dart';
@@ -107,26 +108,51 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         return Column(
                           children: [
                             if (idx > 0) const Divider(height: 1, color: AppTheme.surfaceBorder),
-                            ListTile(
-                              leading: Icon(Icons.apartment_rounded, color: primary),
-                              title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                              subtitle: Text(
-                                '${p.city} · ₹${p.electricityRate.toStringAsFixed(0)}/kWh · ${p.defaultGraceDays}d grace · $roomCount rooms ($bedCount beds)',
-                                style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
-                              ),
-                              onTap: () => showEditPropertySettingsSheet(context, c, p),
-                              trailing: Wrap(
-                                spacing: 2,
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  IconButton(
-                                    tooltip: 'Edit PG Rate & Grace Buffer',
-                                    icon: const Icon(Icons.tune_rounded, size: 18),
-                                    onPressed: () => showEditPropertySettingsSheet(context, c, p),
+                                  Row(
+                                    children: [
+                                      Icon(Icons.apartment_rounded, color: primary, size: 20),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Text(
+                                          p.city.isNotEmpty ? '${p.name} · ${p.city}' : p.name,
+                                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  TextButton.icon(
-                                    onPressed: () => showAddRoomSheet(context, c, initialPropertyId: p.id),
-                                    icon: const Icon(Icons.add_rounded, size: 16),
-                                    label: const Text('Room'),
+                                  const SizedBox(height: 5),
+                                  Text(
+                                    '₹${p.electricityRate.toStringAsFixed(0)}/kWh · ${p.defaultGraceDays}d grace · ${p.defaultNoticeDays}d notice · $roomCount rooms ($bedCount beds)${p.caretakerPhone.isNotEmpty ? ' · Caretaker ${p.caretakerPhone}' : ''}',
+                                    style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary, height: 1.35),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    children: [
+                                      OutlinedButton.icon(
+                                        style: OutlinedButton.styleFrom(
+                                          visualDensity: VisualDensity.compact,
+                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                        ),
+                                        onPressed: () => showEditPropertySettingsSheet(context, c, p),
+                                        icon: const Icon(Icons.tune_rounded, size: 15),
+                                        label: const Text('Rates & Rules', style: TextStyle(fontSize: 12)),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      OutlinedButton.icon(
+                                        style: OutlinedButton.styleFrom(
+                                          visualDensity: VisualDensity.compact,
+                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                        ),
+                                        onPressed: () => showAddRoomSheet(context, c, initialPropertyId: p.id),
+                                        icon: const Icon(Icons.add_rounded, size: 15),
+                                        label: const Text('Add Room', style: TextStyle(fontSize: 12)),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
@@ -322,7 +348,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 18),
 
-              // One-Time Setup & Security collapsed cleanly so daily Manage stays uncluttered
+              // Owner UPI & QR Payment Settings
+              _buildSectionHeader('OWNER UPI & PAYMENT QR'),
+              Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppTheme.surfaceBorder),
+                ),
+                child: ListTile(
+                  leading: Icon(Icons.qr_code_2_rounded, color: primary),
+                  title: const Text('Owner UPI ID & Payment QR',
+                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                  subtitle: Text(
+                    'UPI: ${c.org?.ownerUpiId.isNotEmpty == true ? c.org!.ownerUpiId : "Not set"} · QR ${c.org?.ownerUpiQrUrl.isNotEmpty == true ? "Uploaded ✓" : "Missing"}',
+                    style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary),
+                  onTap: () => _openOwnerUpiSheet(context),
+                ),
+              ),
+              const SizedBox(height: 18),
+
+              // Caretaker Mode, Docs & Security collapsed cleanly so daily Manage stays uncluttered
               Container(
                 decoration: BoxDecoration(
                   color: Colors.white,
@@ -333,9 +381,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
                   child: ExpansionTile(
                     leading: const Icon(Icons.settings_outlined, color: AppTheme.textSecondary),
-                    title: const Text('UPI QR, Docs & Caretaker Mode',
+                    title: const Text('Caretaker Mode, Docs & Security',
                         style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                    subtitle: const Text('UPI QR, notice rules, KYC docs, password & email',
+                    subtitle: const Text('Caretaker view, KYC docs, password & recovery email',
                         style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
                     children: [
                       const Divider(height: 1, color: AppTheme.surfaceBorder),
@@ -348,18 +396,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         value: c.ownerGroundOpsMode,
                         activeThumbColor: primary,
                         onChanged: (val) => c.setOwnerGroundOps(val),
-                      ),
-                      const Divider(height: 1, color: AppTheme.surfaceBorder),
-                      ListTile(
-                        leading: Icon(Icons.qr_code_2_rounded, color: primary),
-                        title: const Text('UPI QR & Notice Rules',
-                            style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
-                        subtitle: Text(
-                          'UPI: ${c.org?.ownerUpiId.isNotEmpty == true ? c.org!.ownerUpiId : "Not set"} · QR ${c.org?.ownerUpiQrUrl.isNotEmpty == true ? "Uploaded ✓" : "Missing"}',
-                          style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
-                        ),
-                        trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary),
-                        onTap: () => _openBrandingAndQrSheet(context),
                       ),
                       const Divider(height: 1, color: AppTheme.surfaceBorder),
                       ListTile(
@@ -382,7 +418,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       const Divider(height: 1, color: AppTheme.surfaceBorder),
                       ListTile(
                         leading: const Icon(Icons.email_outlined, color: AppTheme.textSecondary),
-                        title: const Text('Recovery Email (Setup)',
+                        title: const Text('Recovery Email',
                             style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
                         subtitle: Text(
                           c.userRecoveryEmail.isEmpty ? 'Not set' : c.userRecoveryEmail,
@@ -490,13 +526,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  void _openBrandingAndQrSheet(BuildContext context) {
+  void _openOwnerUpiSheet(BuildContext context) {
     final c = widget.ctrl;
-    final nameCtrl = TextEditingController(text: c.org?.name ?? c.brand.appName);
     final upiCtrl = TextEditingController(text: c.org?.ownerUpiId ?? '');
-    final noticeCtrl = TextEditingController(text: '${c.org?.defaultNoticeDays ?? 30}');
-    final lockedHex = c.org?.primaryColor ?? '#4F46E5';
     Uint8List? qrBytes;
+    DecodedQrResult? decodedQr;
+    bool qrAttempted = false;
 
     showModalBottomSheet(
       context: context,
@@ -512,45 +547,130 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text('UPI QR & Notice Settings', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 12),
-                  TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'PG Brand Name')),
-                  const SizedBox(height: 10),
-                  TextField(controller: upiCtrl, decoration: const InputDecoration(labelText: 'Owner UPI ID (VPA)')),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: noticeCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Default Notice Period (Days)'),
-                  ),
-                  const SizedBox(height: 8),
+                  const Text('Owner UPI ID & Payment QR', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 4),
                   const Text(
-                    'Brand color & white-label theme are locked after registration (DB-managed).',
-                    style: TextStyle(fontSize: 11.5, color: AppTheme.textSecondary),
-                  ),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: () async {
-                      final b = await pickAndCompressPhoto(ctx, title: 'Upload Owner UPI QR Image');
-                      if (b != null) setS(() => qrBytes = b);
-                    },
-                    icon: Icon(qrBytes != null ? Icons.check_circle : Icons.qr_code_2_rounded),
-                    label: Text(qrBytes != null ? 'UPI QR Selected ✓' : 'Upload UPI QR Image'),
+                    'Residents pay directly to this UPI ID / QR with zero payment gateway fees.',
+                    style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
                   ),
                   const SizedBox(height: 14),
+                  if (qrBytes == null && (c.org?.ownerUpiQrUrl.isNotEmpty ?? false)) ...[
+                    Row(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: Image.network(c.org!.ownerUpiQrUrl, width: 56, height: 56, fit: BoxFit.cover),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: TextButton.icon(
+                            onPressed: () => showImagePreviewDialog(ctx, c.org!.ownerUpiQrUrl, 'Current Owner UPI QR'),
+                            icon: const Icon(Icons.zoom_in_rounded, size: 18),
+                            label: const Text('Preview Uploaded QR'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final b = await pickAndCompressPhoto(ctx, title: 'Upload Owner UPI QR Image', highResForQr: true);
+                      if (b == null) return;
+                      final parsed = decodeQrFromBytes(b);
+                      setS(() {
+                        qrBytes = b;
+                        decodedQr = parsed;
+                        qrAttempted = true;
+                        if (parsed != null && parsed.isUpi && upiCtrl.text.trim().isEmpty) {
+                          upiCtrl.text = parsed.upiId!;
+                        }
+                      });
+                    },
+                    icon: Icon(qrBytes != null ? Icons.check_circle : Icons.qr_code_scanner_rounded),
+                    label: Text(qrBytes != null ? 'Replace Selected UPI QR' : 'Upload / Replace UPI QR Image'),
+                  ),
+                  if (qrAttempted) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: (decodedQr?.isUpi == true) ? AppTheme.successBg : AppTheme.warningBg,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: (decodedQr?.isUpi == true) ? AppTheme.successBorder : AppTheme.warningBorder,
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            decodedQr == null
+                                ? 'Could not auto-read QR pattern from this photo.'
+                                : (decodedQr!.isUpi ? 'QR Parsed & Verified ✓' : 'QR Decoded (Non-UPI format)'),
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: (decodedQr?.isUpi == true) ? AppTheme.success : AppTheme.warning,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          if (decodedQr?.isUpi == true) ...[
+                            Text('UPI ID (pa): ${decodedQr!.upiId}',
+                                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                            if ((decodedQr!.payeeName ?? '').isNotEmpty)
+                              Text('Payee Name (pn): ${decodedQr!.payeeName}',
+                                  style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                            const SizedBox(height: 2),
+                            Text('QR URI: ${decodedQr!.rawText}',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary)),
+                            if (upiCtrl.text.trim() != decodedQr!.upiId) ...[
+                              const SizedBox(height: 6),
+                              TextButton.icon(
+                                style: TextButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  padding: EdgeInsets.zero,
+                                ),
+                                onPressed: () => setS(() => upiCtrl.text = decodedQr!.upiId!),
+                                icon: const Icon(Icons.check_rounded, size: 16),
+                                label: Text('Use "${decodedQr!.upiId}" in UPI ID field'),
+                              ),
+                            ],
+                          ] else if (decodedQr != null) ...[
+                            Text('Decoded data: ${decodedQr!.rawText}',
+                                style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary)),
+                          ] else ...[
+                            const Text(
+                              'Please verify your Owner UPI ID manually below or upload a clearer QR screenshot.',
+                              style: TextStyle(fontSize: 11.5, color: AppTheme.textSecondary),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: upiCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Owner UPI ID (VPA)',
+                      hintText: 'e.g. rameshpg@okicici',
+                    ),
+                  ),
+                  const SizedBox(height: 16),
                   ElevatedButton(
                     onPressed: () async {
                       Navigator.pop(ctx);
-                      await c.updateOrgBranding(
-                        name: nameCtrl.text,
-                        upiId: upiCtrl.text,
-                        primaryHex: lockedHex,
-                        noticeDays: int.tryParse(noticeCtrl.text) ?? 30,
-                        upiQrBytes: qrBytes,
-                      );
-                      if (context.mounted) showSnack(context, 'UPI & PG settings updated!');
+                      try {
+                        await c.updateOwnerUpi(upiId: upiCtrl.text, upiQrBytes: qrBytes);
+                        if (context.mounted) showSnack(context, 'Owner UPI & QR updated!');
+                      } catch (e) {
+                        if (context.mounted) showSnack(context, e.toString().replaceFirst('Exception: ', ''), isError: true);
+                      }
                     },
-                    child: const Text('Save Settings'),
+                    child: const Text('Save UPI & QR'),
                   ),
                 ],
               ),
@@ -886,56 +1006,59 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  void _showChangePasswordDialog(BuildContext context) {
-    final passCtrl = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Change My Password', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-        content: TextField(
-          controller: passCtrl,
-          obscureText: true,
-          decoration: const InputDecoration(labelText: 'New Password / PIN (min 6 chars)'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: () async {
-              final pass = passCtrl.text.trim();
-              if (pass.length < 6) return;
-              Navigator.pop(ctx);
-              await widget.ctrl.changeOwnPassword(pass);
-              if (context.mounted) showSnack(context, 'Password updated!');
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-  }
+  void _showChangePasswordDialog(BuildContext context) => showChangePasswordSheet(context, widget.ctrl);
 
   void _showRecoveryEmailDialog(BuildContext context) {
     final emCtrl = TextEditingController(text: widget.ctrl.userRecoveryEmail);
-    showDialog(
+    showModalBottomSheet(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Recovery Email', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-        content: TextField(
-          controller: emCtrl,
-          keyboardType: TextInputType.emailAddress,
-          decoration: const InputDecoration(labelText: 'Email Address'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              await widget.ctrl.updateRecoveryEmail(emCtrl.text);
-              if (context.mounted) showSnack(context, 'Recovery email saved!');
-            },
-            child: const Text('Save'),
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('Recovery Email', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 4),
+                const Text(
+                  'Used for password-reset links. Your 10-digit Mobile + PIN login continues to work anytime.',
+                  style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: emCtrl,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: const InputDecoration(labelText: 'Email Address'),
+                ),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: () async {
+                    Navigator.pop(ctx);
+                    try {
+                      final sent = await widget.ctrl.updateRecoveryEmail(emCtrl.text);
+                      if (context.mounted) {
+                        showSnack(
+                          context,
+                          sent
+                              ? 'Recovery email saved! Confirmation link sent to your inbox.'
+                              : 'Recovery email saved!',
+                        );
+                      }
+                    } catch (e) {
+                      if (context.mounted) showSnack(context, e.toString().replaceFirst('Exception: ', ''), isError: true);
+                    }
+                  },
+                  child: const Text('Save Recovery Email'),
+                ),
+              ],
+            ),
           ),
-        ],
+        ),
       ),
     );
   }

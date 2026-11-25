@@ -303,13 +303,146 @@ def list_clients() -> list[dict[str, Any]]:
     return list(items.values())
 
 
+def sql_lit(val: str) -> str:
+    return "'" + (val or "").replace("'", "''") + "'"
+
+
+def generate_provision_sql(cfg: dict[str, Any], owner: dict[str, Any]) -> str:
+    """Generates a zero-secret idempotent Supabase SQL Editor script for Owner + Org + optional 1st PG."""
+    import uuid
+
+    org_id = (cfg.get("TARGET_ORG_ID") or "").strip() or str(uuid.uuid4())
+    org_name = (cfg.get("APP_NAME") or "My PG").strip()
+    org_slug = f"{sanitize_slug(cfg.get('APP_CODE') or org_name).replace('_', '-')}-{org_id[:6]}"
+    primary_hex = normalize_hex(cfg.get("PRIMARY_HEX", "#4F46E5"))
+    accent_hex = normalize_hex(cfg.get("ACCENT_HEX", "#059669"))
+
+    owner_name = (owner.get("OWNER_NAME") or "PG Owner").strip()
+    owner_phone = re.sub(r"\D", "", owner.get("OWNER_PHONE") or "")[-10:]
+    owner_pin = (owner.get("OWNER_PIN") or "123456").strip()
+    owner_email = (owner.get("OWNER_EMAIL") or "").strip()
+    owner_upi = (owner.get("OWNER_UPI") or "").strip()
+    notice_days = int(owner.get("NOTICE_DAYS") or 30)
+
+    pg_name = (owner.get("PG_NAME") or "").strip()
+    pg_city = (owner.get("PG_CITY") or "Gurugram").strip()
+    pg_rate = float(owner.get("PG_RATE") or 10)
+    pg_grace = int(owner.get("PG_GRACE") or 7)
+
+    auth_email = owner_email if "@" in owner_email else f"{owner_phone or '9999999999'}@auth.nivanta.local"
+
+    prop_sql = ""
+    if pg_name:
+        prop_sql = f"""
+  INSERT INTO public.properties (org_id, name, city, electricity_rate, default_grace_days)
+  SELECT v_org_id, {sql_lit(pg_name)}, {sql_lit(pg_city)}, {pg_rate:.2f}, {pg_grace}
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.properties WHERE org_id = v_org_id AND lower(name) = lower({sql_lit(pg_name)})
+  );"""
+
+    return f"""-- ============================================================================
+-- Nivanta White-Label Client Provisioning Script ({org_name})
+-- Paste into Supabase Dashboard -> SQL Editor and click RUN.
+-- ============================================================================
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+DO $$
+DECLARE
+  v_org_id      uuid := {sql_lit(org_id)}::uuid;
+  v_user_id     uuid;
+  v_phone       text := right(regexp_replace({sql_lit(owner_phone)}, '\\D', '', 'g'), 10);
+  v_auth_email  text := {sql_lit(auth_email)};
+  v_pass        text := {sql_lit(owner_pin)};
+BEGIN
+  IF length(v_phone) <> 10 THEN
+    RAISE EXCEPTION 'Enter a valid 10-digit owner phone before running SQL.';
+  END IF;
+  IF length(v_pass) < 6 THEN
+    RAISE EXCEPTION 'Owner PIN/password must be at least 6 characters.';
+  END IF;
+
+  -- 1. Find existing user by phone or email, or create confirmed Supabase Auth user
+  SELECT user_id INTO v_user_id FROM public.profiles WHERE phone = v_phone LIMIT 1;
+  IF v_user_id IS NULL THEN
+    SELECT id INTO v_user_id FROM auth.users WHERE lower(email) = lower(v_auth_email) LIMIT 1;
+  END IF;
+
+  IF v_user_id IS NULL THEN
+    v_user_id := gen_random_uuid();
+    INSERT INTO auth.users (
+      instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+      raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+      confirmation_token, recovery_token, email_change_token_new, email_change,
+      phone_change, phone_change_token, email_change_token_current, reauthentication_token
+    ) VALUES (
+      '00000000-0000-0000-0000-000000000000',
+      v_user_id,
+      'authenticated',
+      'authenticated',
+      v_auth_email,
+      extensions.crypt(v_pass, extensions.gen_salt('bf')),
+      now(),
+      '{{"provider":"email","providers":["email"]}}'::jsonb,
+      jsonb_build_object('full_name', {sql_lit(owner_name)}, 'phone', v_phone, 'recovery_email', {sql_lit(owner_email)}),
+      now(),
+      now(),
+      '', '', '', '', '', '', '', ''
+    );
+
+    INSERT INTO auth.identities (
+      id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
+    ) VALUES (
+      gen_random_uuid(),
+      v_user_id,
+      jsonb_build_object('sub', v_user_id::text, 'email', v_auth_email),
+      'email',
+      v_user_id::text,
+      now(), now(), now()
+    );
+  END IF;
+
+  INSERT INTO public.profiles (user_id, full_name, phone, recovery_email)
+  VALUES (v_user_id, {sql_lit(owner_name)}, v_phone, {sql_lit(owner_email)})
+  ON CONFLICT (user_id) DO UPDATE SET
+    full_name = EXCLUDED.full_name,
+    phone = EXCLUDED.phone,
+    recovery_email = CASE WHEN EXCLUDED.recovery_email <> '' THEN EXCLUDED.recovery_email ELSE public.profiles.recovery_email END;
+
+  -- 2. Create / Update white-label organization locked to TARGET_ORG_ID
+  INSERT INTO public.organizations (id, slug, name, primary_color, accent_color, owner_upi_id, default_notice_days, created_by)
+  VALUES (v_org_id, {sql_lit(org_slug)}, {sql_lit(org_name)}, {sql_lit(primary_hex)}, {sql_lit(accent_hex)}, {sql_lit(owner_upi)}, {notice_days}, v_user_id)
+  ON CONFLICT (id) DO UPDATE SET
+    name = EXCLUDED.name,
+    primary_color = EXCLUDED.primary_color,
+    accent_color = EXCLUDED.accent_color,
+    owner_upi_id = CASE WHEN EXCLUDED.owner_upi_id <> '' THEN EXCLUDED.owner_upi_id ELSE public.organizations.owner_upi_id END,
+    default_notice_days = EXCLUDED.default_notice_days;
+
+  INSERT INTO public.org_memberships (org_id, user_id, role, is_active)
+  VALUES (v_org_id, v_user_id, 'owner', true)
+  ON CONFLICT (org_id, user_id, role) DO UPDATE SET is_active = true;
+{prop_sql}
+END $$;
+
+-- Ensure storage bucket exists for photos, receipts & QR
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('pg-evidence', 'pg-evidence', true)
+ON CONFLICT (id) DO NOTHING;
+"""
+
+
 def save_client_and_icons(payload: dict[str, Any]) -> dict[str, Any]:
+    import uuid
+
     app_name = (payload.get("APP_NAME") or "My PG").strip()
     slug = sanitize_slug(payload.get("APP_CODE") or app_name)
     app_id = (payload.get("APP_ID") or f"com.nivanta.{slug.replace('_', '')}").strip()
     primary_hex = normalize_hex(payload.get("PRIMARY_HEX", "#4F46E5"))
     accent_hex = normalize_hex(payload.get("ACCENT_HEX", "#059669"))
     icon_bg_hex = normalize_hex(payload.get("ICON_BG_HEX") or primary_hex)
+    target_org_id = (payload.get("TARGET_ORG_ID") or "").strip()
+    if not target_org_id and payload.get("AUTO_ORG_UUID"):
+        target_org_id = str(uuid.uuid4())
 
     cfg = {
         "APP_NAME": app_name,
@@ -320,7 +453,7 @@ def save_client_and_icons(payload: dict[str, Any]) -> dict[str, Any]:
         "ICON_BG_HEX": icon_bg_hex,
         "SUPABASE_URL": (payload.get("SUPABASE_URL") or "").strip(),
         "SUPABASE_ANON_KEY": (payload.get("SUPABASE_ANON_KEY") or "").strip(),
-        "TARGET_ORG_ID": (payload.get("TARGET_ORG_ID") or "").strip(),
+        "TARGET_ORG_ID": target_org_id,
         "VERSION_NAME": (payload.get("VERSION_NAME") or "1.0.0").strip(),
         "VERSION_CODE": int(payload.get("VERSION_CODE") or 1),
     }
@@ -334,6 +467,10 @@ def save_client_and_icons(payload: dict[str, Any]) -> dict[str, Any]:
     flat_json = CLIENTS_DIR / f"{slug}.json"
     if flat_json.exists():
         flat_json.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+
+    owner_meta = payload.get("OWNER_PROVISION") or {}
+    provision_sql = generate_provision_sql(cfg, owner_meta)
+    (client_dir / "provision_owner.sql").write_text(provision_sql, encoding="utf-8")
 
     icon_b64 = payload.get("ICON_BASE64") or ""
     regen_monogram = bool(payload.get("AUTO_MONOGRAM"))
@@ -354,7 +491,13 @@ def save_client_and_icons(payload: dict[str, Any]) -> dict[str, Any]:
         store_icon_path=client_dir / "store_icon_512.png",
         source_copy_path=src_path,
     )
-    return {"slug": slug, "folder": str(client_dir), "config": cfg, "sizes": sizes}
+    return {
+        "slug": slug,
+        "folder": str(client_dir),
+        "config": cfg,
+        "sizes": sizes,
+        "provision_sql": provision_sql,
+    }
 
 
 def get_adb_devices() -> list[str]:
@@ -565,12 +708,31 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
       <div style="margin-top:12px;">
         <label>Target Org UUID (Optional &mdash; locks this APK to 1 specific PG owner inside shared DB)</label>
-        <input id="targetOrgId" type="text" placeholder="Leave blank for pilot/multi-owner APK, or paste organizations.id UUID"/>
+        <input id="targetOrgId" type="text" placeholder="Auto-generated if blank when generating SQL, or paste organizations.id UUID"/>
       </div>
     </section>
 
     <section class="card">
-      <h2>2. App Icon Studio (All Android Densities + Adaptive v26 + Store 512px)</h2>
+      <h2>2. Owner &amp; First PG Setup (Generates Supabase SQL Query)</h2>
+      <div class="grid3">
+        <div><label>Owner Full Name</label><input id="ownerName" type="text" placeholder="Ramesh Sharma"/></div>
+        <div><label>Owner 10-Digit Phone</label><input id="ownerPhone" type="text" placeholder="9811001122"/></div>
+        <div><label>Initial PIN / Password (min 6)</label><input id="ownerPin" type="text" value="123456"/></div>
+      </div>
+      <div class="grid3" style="margin-top:10px;">
+        <div><label>Recovery Email (Optional)</label><input id="ownerEmail" type="text" placeholder="owner@pgbrand.com"/></div>
+        <div><label>Owner UPI ID (Optional)</label><input id="ownerUpi" type="text" placeholder="rameshpg@okicici"/></div>
+        <div><label>Default Notice Days</label><input id="noticeDays" type="number" value="30"/></div>
+      </div>
+      <div class="grid3" style="margin-top:10px;">
+        <div><label>1st PG Name (Optional)</label><input id="pgName" type="text" placeholder="Sector 14 Branch"/></div>
+        <div><label>1st PG City</label><input id="pgCity" type="text" value="Gurugram"/></div>
+        <div><label>Electricity &#8377;/Unit</label><input id="pgRate" type="number" value="10"/></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>3. App Icon Studio (All Android Densities + Adaptive v26 + Store 512px)</h2>
       <div class="actions" style="margin-top:6px;">
         <label class="btn" style="margin:0;color:var(--ink);">
           Upload Logo PNG / JPG
@@ -590,7 +752,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
     </section>
 
     <section class="card">
-      <h2>3. Build APK / AAB &amp; Deploy Automation</h2>
+      <h2>4. Build APK / AAB &amp; Deploy Automation</h2>
       <div class="muted">Builds use Gradle <code>-PiconResDir</code> &amp; <code>--dart-define-from-file</code> cleanly without dirtying Git source files. Note: release signing currently uses debug keystore unless a Play upload keystore is added.</div>
       <div class="actions">
         <button class="btn dark" id="btnApk" onclick="triggerBuild('apk', false)">Build Release APK</button>
@@ -600,6 +762,15 @@ HTML_PAGE = r"""<!DOCTYPE html>
       </div>
       <div id="artifactLinks" class="actions" style="margin-top:10px;"></div>
       <pre id="buildLogs">Ready. Select or create a white-label PG app above, then click Save or Build.</pre>
+    </section>
+
+    <section class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <h2 style="margin:0;">5. Final Supabase SQL Query (Zero-Secret Provisioning)</h2>
+        <button class="btn primary" onclick="copyProvisionSql()">Copy SQL Query</button>
+      </div>
+      <div class="muted" style="margin-top:4px;">Run this once inside <b>Supabase Dashboard &rarr; SQL Editor</b> to create/link the PG Owner, Organization, and optional first PG matching <code>TARGET_ORG_ID</code>.</div>
+      <pre id="sqlPreview" style="max-height:260px;">Fill details above and click "Save Folder &amp; Slice All Icon Sizes" to generate SQL.</pre>
     </section>
   </main>
 </div>
@@ -756,6 +927,18 @@ async function saveClient(autoMonogram) {
     SUPABASE_URL: document.getElementById('sbUrl').value,
     SUPABASE_ANON_KEY: document.getElementById('sbKey').value,
     TARGET_ORG_ID: document.getElementById('targetOrgId').value,
+    AUTO_ORG_UUID: isNewMode || Boolean(document.getElementById('ownerPhone').value.trim()),
+    OWNER_PROVISION: {
+      OWNER_NAME: document.getElementById('ownerName').value,
+      OWNER_PHONE: document.getElementById('ownerPhone').value,
+      OWNER_PIN: document.getElementById('ownerPin').value,
+      OWNER_EMAIL: document.getElementById('ownerEmail').value,
+      OWNER_UPI: document.getElementById('ownerUpi').value,
+      NOTICE_DAYS: parseInt(document.getElementById('noticeDays').value || '30', 10),
+      PG_NAME: document.getElementById('pgName').value,
+      PG_CITY: document.getElementById('pgCity').value,
+      PG_RATE: parseFloat(document.getElementById('pgRate').value || '10'),
+    },
     ICON_BASE64: autoMonogram ? '' : uploadedBase64,
     AUTO_MONOGRAM: autoMonogram,
   };
@@ -767,9 +950,20 @@ async function saveClient(autoMonogram) {
   isNewMode = false;
   uploadedBase64 = '';
   currentSlug = res.slug;
+  if (res.config && res.config.TARGET_ORG_ID) {
+    document.getElementById('targetOrgId').value = res.config.TARGET_ORG_ID;
+  }
+  if (res.provision_sql) {
+    document.getElementById('sqlPreview').textContent = res.provision_sql;
+  }
   document.getElementById('buildLogs').textContent =
     `Saved client folder: ${res.folder}\nGenerated icons: ${JSON.stringify(res.sizes)}`;
   await loadClients(res.slug);
+}
+
+function copyProvisionSql() {
+  const txt = document.getElementById('sqlPreview').textContent || '';
+  navigator.clipboard.writeText(txt).then(() => alert('SQL copied! Paste into Supabase SQL Editor -> Run.'));
 }
 
 function renderArtifacts(c) {

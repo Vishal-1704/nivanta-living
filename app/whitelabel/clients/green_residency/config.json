@@ -1,0 +1,13 @@
+{
+  "APP_NAME": "Green Residency",
+  "APP_CODE": "green_residency",
+  "APP_ID": "com.nivanta.greenresidency",
+  "PRIMARY_HEX": "#0F766E",
+  "ACCENT_HEX": "#F59E0B",
+  "ICON_BG_HEX": "#0F766E",
+  "SUPABASE_URL": "https://flygnqkhyoigfdwzueas.supabase.co",
+  "SUPABASE_ANON_KEY": "sb_publishable_xXYTQ9ZS1msU61vPEby4TA_mIXTfXKU",
+  "TARGET_ORG_ID": "",
+  "VERSION_NAME": "1.0.0",
+  "VERSION_CODE": 1
+}

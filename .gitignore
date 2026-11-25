@@ -29,6 +29,7 @@ __pycache__/
 edge_err*.txt
 *.png
 !app/android/app/src/main/res/**/*.png
+!app/assets/brand/app_icon.png
 *.jpg
 index_*.html
 
