@@ -22,12 +22,27 @@ android {
     defaultConfig {
         val customAppId = project.findProperty("appId") as String? ?: "com.nivanta.nivanta_app"
         val customAppName = project.findProperty("appName") as String? ?: "Nivanta PG"
+        val customVersionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: flutter.versionCode
+        val customVersionName = project.findProperty("versionName") as String? ?: flutter.versionName
         applicationId = customAppId
         manifestPlaceholders["appName"] = customAppName
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
-        versionCode = flutter.versionCode
-        versionName = flutter.versionName
+        versionCode = customVersionCode
+        versionName = customVersionName
+    }
+
+    sourceSets {
+        val customIconRes = project.findProperty("iconResDir") as String?
+        if (!customIconRes.isNullOrBlank()) {
+            // Release buildType sourceSet cleanly overrides main launcher icons without duplicate-resource collisions.
+            getByName("release") {
+                res.srcDirs(customIconRes)
+            }
+            getByName("debug") {
+                res.srcDirs(customIconRes)
+            }
+        }
     }
 
     buildTypes {

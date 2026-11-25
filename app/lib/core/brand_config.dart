@@ -6,6 +6,7 @@ class BrandConfig {
   final Color accentColor;
   final String supabaseUrl;
   final String supabaseAnonKey;
+  final String targetOrgId;
 
   const BrandConfig({
     required this.appName,
@@ -13,6 +14,7 @@ class BrandConfig {
     required this.accentColor,
     required this.supabaseUrl,
     required this.supabaseAnonKey,
+    this.targetOrgId = '',
   });
 
   static const String _envAppName = String.fromEnvironment('APP_NAME', defaultValue: 'Nivanta PG');
@@ -20,6 +22,7 @@ class BrandConfig {
   static const String _envAccent = String.fromEnvironment('ACCENT_HEX', defaultValue: '#059669');
   static const String _envSupabaseUrl = String.fromEnvironment('SUPABASE_URL', defaultValue: '');
   static const String _envSupabaseKey = String.fromEnvironment('SUPABASE_ANON_KEY', defaultValue: '');
+  static const String _envTargetOrgId = String.fromEnvironment('TARGET_ORG_ID', defaultValue: '');
 
   factory BrandConfig.fromEnv() {
     return BrandConfig(
@@ -28,6 +31,7 @@ class BrandConfig {
       accentColor: parseHexColor(_envAccent, const Color(0xFF059669)),
       supabaseUrl: _envSupabaseUrl,
       supabaseAnonKey: _envSupabaseKey,
+      targetOrgId: _envTargetOrgId,
     );
   }
 
@@ -47,6 +51,7 @@ class BrandConfig {
       accentColor: accentColor ?? this.accentColor,
       supabaseUrl: supabaseUrl,
       supabaseAnonKey: supabaseAnonKey,
+      targetOrgId: targetOrgId,
     );
   }
 

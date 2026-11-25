@@ -1,8 +1,13 @@
 {
   "APP_NAME": "Nivanta PG",
+  "APP_CODE": "nivanta_pilot",
   "APP_ID": "com.nivanta.pilot",
   "PRIMARY_HEX": "#F97316",
   "ACCENT_HEX": "#059669",
+  "ICON_BG_HEX": "#4F46E5",
   "SUPABASE_URL": "https://flygnqkhyoigfdwzueas.supabase.co",
-  "SUPABASE_ANON_KEY": "sb_publishable_xXYTQ9ZS1msU61vPEby4TA_mIXTfXKU"
+  "SUPABASE_ANON_KEY": "sb_publishable_xXYTQ9ZS1msU61vPEby4TA_mIXTfXKU",
+  "TARGET_ORG_ID": "",
+  "VERSION_NAME": "1.0.0",
+  "VERSION_CODE": 1
 }

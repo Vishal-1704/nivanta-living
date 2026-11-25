@@ -4,8 +4,10 @@
 !.env.example
 tools/*.py
 app/whitelabel/build/
+app/whitelabel/clients/*/output/
 ref-apk/
 *.apk
+*.aab
 .idea/
 
 # Video production, internal assets & legacy scripts (kept safe locally)
@@ -18,6 +20,7 @@ archive/
 *.wav
 *.mp4
 *.py
+!app/whitelabel/studio.py
 *.pyc
 __pycache__/
 
@@ -25,6 +28,7 @@ __pycache__/
 .edge_shot_*
 edge_err*.txt
 *.png
+!app/android/app/src/main/res/**/*.png
 *.jpg
 index_*.html
 

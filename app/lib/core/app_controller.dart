@@ -615,7 +615,21 @@ class AppController extends ChangeNotifier {
       }
 
       needsOrgSetup = false;
-      final mem = memRows.first;
+      final targetOrg = brand.targetOrgId.trim();
+      Map<String, dynamic> mem;
+      if (targetOrg.isNotEmpty) {
+        final matched = memRows.where((m) => m['org_id'] == targetOrg).toList();
+        if (matched.isEmpty) {
+          await signOut();
+          errorMessage = 'Account does not belong to ${brand.appName}.';
+          loading = false;
+          notifyListeners();
+          return;
+        }
+        mem = matched.first as Map<String, dynamic>;
+      } else {
+        mem = memRows.first as Map<String, dynamic>;
+      }
       final orgId = mem['org_id'] as String;
       role = mem['role'] as String;
       assignedPropertyId = mem['assigned_property_id'] as String?;
