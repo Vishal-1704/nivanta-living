@@ -3,6 +3,7 @@ import '../../core/app_controller.dart';
 import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../widgets/common_widgets.dart';
+import '../../widgets/pg_setup_sheets.dart';
 
 class OwnerPropertiesScreen extends StatefulWidget {
   final AppController ctrl;
@@ -17,54 +18,165 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
   int? _selectedFloor;
   String _bedFilter = 'all';
   String _searchQuery = '';
+  bool _compactMatrix = true;
 
-  void _openAddPropertySheet() {
-    final nameCtrl = TextEditingController();
-    final cityCtrl = TextEditingController(text: 'Gurugram');
-    final addrCtrl = TextEditingController();
-    final rateCtrl = TextEditingController(text: '10');
+  void _openFilterSheet(BuildContext context) {
+
+    final c = widget.ctrl;
+    String? tempProp = _selectedPropertyId;
+    String tempBed = _bedFilter;
 
     showModalBottomSheet(
       context: context,
-      isScrollControlled: true,
       backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('Filter Rooms', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                  TextButton(
+                    onPressed: () => setS(() {
+                      tempProp = null;
+                      tempBed = 'all';
+                    }),
+                    child: const Text('Reset'),
+                  ),
+                ],
+              ),
+              if (c.properties.length > 1) ...[
+                const SizedBox(height: 8),
+                const Text('Property', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    ChoiceChip(
+                      label: const Text('All Properties'),
+                      selected: tempProp == null,
+                      onSelected: (_) => setS(() => tempProp = null),
+                    ),
+                    ...c.properties.map((p) => ChoiceChip(
+                          label: Text(p.name),
+                          selected: tempProp == p.id,
+                          onSelected: (_) => setS(() => tempProp = p.id),
+                        )),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 14),
+              const Text('Room / Bed Availability',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final f in [
+                    ('all', 'All Rooms'),
+                    ('vacant', 'Has Vacant Bed'),
+                    ('occupied', 'Occupied'),
+                    ('notice', 'On Notice'),
+                  ])
+                    ChoiceChip(
+                      label: Text(f.$2),
+                      selected: tempBed == f.$1,
+                      onSelected: (_) => setS(() => tempBed = f.$1),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  setState(() {
+                    if (_selectedPropertyId != tempProp) _selectedFloor = null;
+                    _selectedPropertyId = tempProp;
+                    _bedFilter = tempBed;
+                  });
+                },
+                child: const Text('Apply Filter'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBedCard(PgRoom r, PgBed b, double cardW, Set<String> heldBedIds, Color primary, {VoidCallback? onBeforeTap}) {
+    final c = widget.ctrl;
+    final ten = c.activeTenancyForBed(b.id);
+    final isOcc = ten != null;
+    final isNotice = b.status == 'notice';
+    final isHold = !isOcc && heldBedIds.contains(b.id);
+
+    final Color bg = isNotice
+        ? AppTheme.warningBg
+        : (isHold ? AppTheme.infoBg : (isOcc ? AppTheme.successBg : AppTheme.daylightCanvas));
+    final Color border = isNotice
+        ? AppTheme.warningBorder
+        : (isHold ? AppTheme.infoBorder : (isOcc ? AppTheme.successBorder : AppTheme.surfaceBorder));
+    final Color pillCol = isNotice
+        ? AppTheme.warning
+        : (isHold ? AppTheme.info : (isOcc ? AppTheme.success : AppTheme.textSecondary));
+    final String statusTxt = isNotice ? 'Notice' : (isHold ? 'Token Hold' : (isOcc ? 'Occupied' : 'Vacant'));
+
+    return InkWell(
+      onTap: () {
+        onBeforeTap?.call();
+        if (isOcc) {
+          _openTenantInspectorSheet(ten);
+        } else {
+          _openCheckInSheet(r, b);
+        }
+      },
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        width: cardW,
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: border),
+        ),
         child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(widget.ctrl.t('add_property'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 12),
-            TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Property Name')),
-            const SizedBox(height: 10),
-            TextField(controller: cityCtrl, decoration: const InputDecoration(labelText: 'City')),
-            const SizedBox(height: 10),
-            TextField(controller: addrCtrl, decoration: const InputDecoration(labelText: 'Address')),
-            const SizedBox(height: 10),
-            TextField(
-              controller: rateCtrl,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Electricity ₹ / Unit'),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('Bed ${b.bedLabel}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                StatusPill(text: statusTxt, color: pillCol),
+              ],
             ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: () async {
-                if (nameCtrl.text.trim().isEmpty) return;
-                Navigator.pop(ctx);
-                try {
-                  await widget.ctrl.addProperty(
-                    name: nameCtrl.text,
-                    city: cityCtrl.text,
-                    address: addrCtrl.text,
-                    electricityRate: double.tryParse(rateCtrl.text) ?? 10,
-                  );
-                } catch (e) {
-                  if (mounted) showSnack(context, e.toString(), isError: true);
-                }
-              },
-              child: Text(widget.ctrl.t('save_changes')),
+            const SizedBox(height: 6),
+            Text(
+              isOcc ? ten.tenantName : '+ Tap to Check-in',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: isOcc ? AppTheme.textPrimary : primary,
+              ),
+            ),
+            Text(
+              isOcc
+                  ? '${inrFormat.format(ten.monthlyRent)} · ${ten.billingCycle == 'first_to_first' ? '1st-1st' : 'Join'}'
+                  : '${inrFormat.format(r.defaultRent)}/mo',
+              style: const TextStyle(
+                fontSize: 11,
+                color: AppTheme.textSecondary,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
             ),
           ],
         ),
@@ -72,103 +184,65 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
     );
   }
 
-  void _openAddRoomSheet() {
-    if (widget.ctrl.properties.isEmpty) return;
-    String propId = _selectedPropertyId ?? widget.ctrl.properties.first.id;
-    final floorCtrl = TextEditingController(text: '1');
-    final roomCtrl = TextEditingController();
-    final rentCtrl = TextEditingController(text: '8500');
-    final meterCtrl = TextEditingController(text: '0');
-    int sharing = 2;
+  void _openRoomBedsSheet(PgRoom r, Set<String> heldBedIds) {
+    final c = widget.ctrl;
+    final primary = c.brand.primaryColor;
+    final rBeds = c.beds.where((b) => b.roomId == r.id).toList();
+    final occCount = rBeds.where((b) => c.activeTenancyForBed(b.id) != null || b.status == 'occupied').length;
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setS) => Padding(
-          padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(widget.ctrl.t('add_room'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: propId,
-                  isExpanded: true,
-                  items: widget.ctrl.properties
-                      .map((p) => DropdownMenuItem(value: p.id, child: Text(p.name, overflow: TextOverflow.ellipsis)))
-                      .toList(),
-                  onChanged: (v) => setS(() => propId = v!),
-                  decoration: const InputDecoration(labelText: 'Property'),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: floorCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Floor No'),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Room ${r.roomNo} · Floor ${r.floorNo}',
+                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+                      Text(
+                        '${c.propertyName(r.propertyId)} · Last meter ${r.lastMeterReading.toStringAsFixed(0)} kWh',
+                        style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextField(
-                        controller: roomCtrl,
-                        decoration: const InputDecoration(labelText: 'Room No (204)'),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<int>(
-                  initialValue: sharing,
-                  isExpanded: true,
-                  items: [1, 2, 3, 4]
-                      .map((s) => DropdownMenuItem(value: s, child: Text('$s-Sharing')))
-                      .toList(),
-                  onChanged: (v) => setS(() => sharing = v!),
-                  decoration: const InputDecoration(labelText: 'Beds / Sharing'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: rentCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(labelText: widget.ctrl.t('monthly_rent')),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: meterCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Initial Sub-Meter Reading (kWh)'),
-                ),
-                const SizedBox(height: 16),
-                ElevatedButton(
-                  onPressed: () async {
-                    if (roomCtrl.text.trim().isEmpty) return;
-                    Navigator.pop(ctx);
-                    try {
-                      await widget.ctrl.addRoomWithBeds(
-                        propertyId: propId,
-                        floorNo: int.tryParse(floorCtrl.text) ?? 1,
-                        roomNo: roomCtrl.text,
-                        sharingType: sharing,
-                        defaultRent: double.tryParse(rentCtrl.text) ?? 8500,
-                        initialMeterReading: double.tryParse(meterCtrl.text) ?? 0,
-                      );
-                    } catch (e) {
-                      if (mounted) showSnack(context, e.toString(), isError: true);
-                    }
-                  },
-                  child: Text(widget.ctrl.t('save_changes')),
+                StatusPill(
+                  text: '$occCount/${rBeds.length} Occupied',
+                  color: occCount < rBeds.length ? primary : AppTheme.success,
                 ),
               ],
             ),
-          ),
+            const SizedBox(height: 14),
+            if (rBeds.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 16),
+                child: Text('No beds configured in this room yet.', style: TextStyle(color: AppTheme.textSecondary)),
+              )
+            else
+              LayoutBuilder(
+                builder: (_, constraints) {
+                  final cardW = rBeds.length == 1 ? constraints.maxWidth : (constraints.maxWidth - 8) / 2;
+                  return Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: rBeds
+                        .map((b) => _buildBedCard(r, b, cardW, heldBedIds, primary, onBeforeTap: () => Navigator.pop(ctx)))
+                        .toList(),
+                  );
+                },
+              ),
+          ],
         ),
       ),
     );
@@ -657,12 +731,15 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
   Widget build(BuildContext context) {
     final c = widget.ctrl;
     final primary = c.brand.primaryColor;
-    final floors = c.rooms.map((r) => r.floorNo).toSet().toList()..sort();
+    final propRooms = _selectedPropertyId == null
+        ? c.rooms
+        : c.rooms.where((r) => r.propertyId == _selectedPropertyId).toList();
+    final floors = propRooms.map((r) => r.floorNo).toSet().toList()..sort();
     final heldBedIds = c.leads.where((l) => l.stage == 'token_hold' && l.heldBedId != null).map((l) => l.heldBedId!).toSet();
     final q = _searchQuery.trim().toLowerCase();
+    final activeFilters = (_selectedPropertyId != null ? 1 : 0) + (_bedFilter != 'all' ? 1 : 0);
 
-    final filteredRooms = c.rooms.where((r) {
-      if (_selectedPropertyId != null && r.propertyId != _selectedPropertyId) return false;
+    final filteredRooms = propRooms.where((r) {
       if (_selectedFloor != null && r.floorNo != _selectedFloor) return false;
       final rBeds = c.beds.where((b) => b.roomId == r.id);
       if (q.isNotEmpty) {
@@ -691,259 +768,368 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
           Expanded(
             child: TabBarView(
               children: [
-                // TAB 1: ROOMS & BEDS
-                Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: DropdownButtonFormField<String?>(
-                              initialValue: _selectedPropertyId,
-                              isExpanded: true,
-                              items: [
-                                const DropdownMenuItem(value: null, child: Text('All Properties', overflow: TextOverflow.ellipsis)),
-                                ...c.properties.map((p) => DropdownMenuItem(value: p.id, child: Text(p.name, overflow: TextOverflow.ellipsis))),
-                              ],
-                              onChanged: (v) => setState(() => _selectedPropertyId = v),
-                            ),
+                // TAB 1: ROOMS & BEDS (30-room/floor ready matrix + Filter sheet)
+                if (c.properties.isEmpty || c.rooms.isEmpty)
+                  Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.meeting_room_outlined, size: 40, color: primary),
+                              const SizedBox(height: 10),
+                              Text(
+                                c.properties.isEmpty ? 'Add Your First PG Property' : 'Add Rooms to Get Started',
+                                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                              ),
+                              const SizedBox(height: 6),
+                              const Text(
+                                'Once set up, add or manage properties and rooms anytime under Manage -> Properties & Rooms Setup.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(fontSize: 12.5, color: AppTheme.textSecondary),
+                              ),
+                              const SizedBox(height: 14),
+                              ElevatedButton.icon(
+                                onPressed: () => c.properties.isEmpty
+                                    ? showAddPropertySheet(context, c)
+                                    : showAddRoomSheet(context, c),
+                                icon: const Icon(Icons.add_rounded, size: 18),
+                                label: Text(c.properties.isEmpty ? 'Add Property' : 'Add Room'),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 8),
-                          IconButton.filledTonal(
-                            tooltip: 'Add Property',
-                            onPressed: _openAddPropertySheet,
-                            icon: const Icon(Icons.add_business_rounded),
-                          ),
-                          IconButton.filled(
-                            tooltip: 'Add Room',
-                            onPressed: _openAddRoomSheet,
-                            icon: const Icon(Icons.add_rounded),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
-                      child: TextField(
-                        onChanged: (v) => setState(() => _searchQuery = v),
-                        decoration: const InputDecoration(
-                          prefixIcon: Icon(Icons.search_rounded, size: 19),
-                          hintText: 'Search room number or tenant name...',
-                          isDense: true,
-                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                         ),
                       ),
                     ),
-                    // Floor Chips + Status Filter Chips cleanly scrollable
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                      child: Row(
-                        children: [
-                          ChoiceChip(
-                            label: const Text('All Floors', style: TextStyle(fontSize: 12)),
-                            selected: _selectedFloor == null,
-                            onSelected: (_) => setState(() => _selectedFloor = null),
-                          ),
-                          const SizedBox(width: 6),
-                          ...floors.map((fl) => Padding(
-                                padding: const EdgeInsets.only(right: 6),
-                                child: ChoiceChip(
-                                  label: Text('Fl $fl', style: const TextStyle(fontSize: 12)),
-                                  selected: _selectedFloor == fl,
-                                  onSelected: (_) => setState(() => _selectedFloor = fl),
+                  )
+                else
+                  Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                onChanged: (v) => setState(() => _searchQuery = v),
+                                decoration: const InputDecoration(
+                                  prefixIcon: Icon(Icons.search_rounded, size: 19),
+                                  hintText: 'Search room # or tenant...',
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                                 ),
-                              )),
-                          const SizedBox(width: 8),
-                          for (final f in [('all', 'All'), ('vacant', 'Vacant'), ('occupied', 'Occupied'), ('notice', 'Notice')])
-                            Padding(
-                              padding: const EdgeInsets.only(right: 6),
-                              child: FilterChip(
-                                label: Text(f.$2, style: const TextStyle(fontSize: 12)),
-                                selected: _bedFilter == f.$1,
-                                onSelected: (_) => setState(() => _bedFilter = f.$1),
                               ),
                             ),
-                        ],
+                            const SizedBox(width: 8),
+                            Badge(
+                              isLabelVisible: activeFilters > 0,
+                              label: Text('$activeFilters'),
+                              child: IconButton.outlined(
+                                tooltip: 'Filter Property & Availability',
+                                onPressed: () => _openFilterSheet(context),
+                                icon: Icon(
+                                  Icons.tune_rounded,
+                                  color: activeFilters > 0 ? primary : AppTheme.textPrimary,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            IconButton.outlined(
+                              tooltip: _compactMatrix ? 'Expanded Bed Cards' : 'Compact 30-Room Grid',
+                              onPressed: () => setState(() => _compactMatrix = !_compactMatrix),
+                              icon: Icon(_compactMatrix ? Icons.view_agenda_outlined : Icons.grid_view_rounded),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    // Responsive 2-Column Bed Cards per Room
-                    Expanded(
-                      child: filteredRooms.isEmpty
-                          ? const Center(
-                              child: Text('No rooms match your filter.', style: TextStyle(color: AppTheme.textSecondary)),
-                            )
-                          : ListView.builder(
-                              padding: const EdgeInsets.all(16),
-                              itemCount: filteredRooms.length,
-                              itemBuilder: (_, i) {
-                                final r = filteredRooms[i];
-                                final rBeds = c.beds.where((b) => b.roomId == r.id).toList();
-                                final occCount = rBeds
-                                    .where((b) => c.activeTenancyForBed(b.id) != null || b.status == 'occupied')
+                      if (floors.isNotEmpty)
+                        SizedBox(
+                          height: 44,
+                          child: ListView(
+                            scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                            children: [
+                              ChoiceChip(
+                                label: Text(
+                                  'All (${propRooms.length})',
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                                selected: _selectedFloor == null,
+                                onSelected: (_) => setState(() => _selectedFloor = null),
+                              ),
+                              const SizedBox(width: 6),
+                              ...floors.map((fl) {
+                                final flRooms = propRooms.where((r) => r.floorNo == fl).toList();
+                                final flRoomIds = flRooms.map((r) => r.id).toSet();
+                                final flFree = c.beds
+                                    .where((b) =>
+                                        flRoomIds.contains(b.roomId) &&
+                                        c.activeTenancyForBed(b.id) == null &&
+                                        b.status != 'occupied')
                                     .length;
                                 return Padding(
-                                  padding: const EdgeInsets.only(bottom: 12),
-                                  child: Card(
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(14),
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Row(
+                                  padding: const EdgeInsets.only(right: 6),
+                                  child: ChoiceChip(
+                                    label: Text(
+                                      flFree > 0 ? 'Fl $fl · $flFree free' : 'Fl $fl · Full',
+                                      style: const TextStyle(fontSize: 12),
+                                    ),
+                                    selected: _selectedFloor == fl,
+                                    onSelected: (_) => setState(() => _selectedFloor = fl),
+                                  ),
+                                );
+                              }),
+                            ],
+                          ),
+                        ),
+                      // Active non-default filter summary banner (compact single line)
+                      if (activeFilters > 0)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                          child: Row(
+                            children: [
+                              Text(
+                                [
+                                  if (_selectedPropertyId != null) c.propertyName(_selectedPropertyId!),
+                                  if (_bedFilter != 'all') 'Status: ${_bedFilter[0].toUpperCase()}${_bedFilter.substring(1)}',
+                                ].join(' · '),
+                                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: primary),
+                              ),
+                              const Spacer(),
+                              InkWell(
+                                onTap: () => setState(() {
+                                  _selectedPropertyId = null;
+                                  _bedFilter = 'all';
+                                }),
+                                child: const Text('Clear', style: TextStyle(fontSize: 11.5, color: AppTheme.textSecondary)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      // Room Matrix (10 rows for 30 rooms/floor) OR Detailed Cards
+                      Expanded(
+                        child: filteredRooms.isEmpty
+                            ? const Center(
+                                child: Text('No rooms match your filter.', style: TextStyle(color: AppTheme.textSecondary)),
+                              )
+                            : _compactMatrix
+                                ? GridView.builder(
+                                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+                                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                                      crossAxisCount: 3,
+                                      crossAxisSpacing: 8,
+                                      mainAxisSpacing: 8,
+                                      childAspectRatio: 1.08,
+                                    ),
+                                    itemCount: filteredRooms.length,
+                                    itemBuilder: (_, i) {
+                                      final r = filteredRooms[i];
+                                      final rBeds = c.beds.where((b) => b.roomId == r.id).toList();
+                                      final freeCount = rBeds
+                                          .where((b) => c.activeTenancyForBed(b.id) == null && b.status != 'occupied')
+                                          .length;
+                                      final hasNotice = rBeds.any((b) => b.status == 'notice');
+                                      final Color badgeCol = hasNotice
+                                          ? AppTheme.warning
+                                          : (freeCount > 0 ? primary : AppTheme.success);
+                                      final String badgeTxt = hasNotice
+                                          ? 'Notice'
+                                          : (freeCount > 0 ? '$freeCount Free' : 'Full');
+
+                                      return InkWell(
+                                        onTap: () => _openRoomBedsSheet(r, heldBedIds),
+                                        borderRadius: BorderRadius.circular(14),
+                                        child: Container(
+                                          padding: const EdgeInsets.all(10),
+                                          decoration: BoxDecoration(
+                                            color: Colors.white,
+                                            borderRadius: BorderRadius.circular(14),
+                                            border: Border.all(
+                                              color: freeCount > 0
+                                                  ? primary.withValues(alpha: 0.35)
+                                                  : AppTheme.surfaceBorder,
+                                            ),
+                                          ),
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
                                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                             children: [
-                                              Expanded(
-                                                child: Row(
-                                                  children: [
-                                                    Container(
-                                                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                                                      decoration: BoxDecoration(
-                                                        color: primary.withValues(alpha: 0.12),
-                                                        borderRadius: BorderRadius.circular(8),
-                                                      ),
-                                                      child: Text(
-                                                        'Rm ${r.roomNo}',
-                                                        style: TextStyle(
-                                                          color: primary,
-                                                          fontWeight: FontWeight.w700,
-                                                          fontSize: 12,
-                                                        ),
+                                              Row(
+                                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                                children: [
+                                                  Flexible(
+                                                    child: Text(
+                                                      r.roomNo,
+                                                      overflow: TextOverflow.ellipsis,
+                                                      style: const TextStyle(
+                                                        fontSize: 15,
+                                                        fontWeight: FontWeight.w700,
+                                                        color: AppTheme.textPrimary,
                                                       ),
                                                     ),
-                                                    const SizedBox(width: 8),
-                                                    Flexible(
-                                                      child: Text(
-                                                        c.propertyName(r.propertyId),
-                                                        overflow: TextOverflow.ellipsis,
-                                                        style: const TextStyle(
-                                                          fontWeight: FontWeight.w500,
-                                                          fontSize: 12,
-                                                          color: AppTheme.textSecondary,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                              const SizedBox(width: 8),
-                                              Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                                decoration: BoxDecoration(
-                                                  color: AppTheme.daylightCanvas,
-                                                  borderRadius: BorderRadius.circular(8),
-                                                  border: Border.all(color: AppTheme.surfaceBorder),
-                                                ),
-                                                child: Text(
-                                                  '${r.lastMeterReading.toStringAsFixed(0)} kWh · $occCount/${rBeds.length}',
-                                                  style: const TextStyle(
-                                                    fontSize: 11,
-                                                    fontWeight: FontWeight.w600,
-                                                    color: AppTheme.textPrimary,
-                                                    fontFeatures: [FontFeature.tabularFigures()],
                                                   ),
-                                                ),
+                                                  Container(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                                    decoration: BoxDecoration(
+                                                      color: badgeCol.withValues(alpha: 0.12),
+                                                      borderRadius: BorderRadius.circular(6),
+                                                    ),
+                                                    child: Text(
+                                                      badgeTxt,
+                                                      style: TextStyle(
+                                                        fontSize: 9.5,
+                                                        fontWeight: FontWeight.w600,
+                                                        color: badgeCol,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
                                               ),
-                                            ],
-                                          ),
-                                          const SizedBox(height: 10),
-                                          LayoutBuilder(
-                                            builder: (ctx, constraints) {
-                                              final cardW = rBeds.length == 1
-                                                  ? constraints.maxWidth
-                                                  : (constraints.maxWidth - 8) / 2;
-                                              return Wrap(
-                                                spacing: 8,
-                                                runSpacing: 8,
+                                              // Bed indicator dots
+                                              Wrap(
+                                                spacing: 4,
+                                                runSpacing: 4,
                                                 children: rBeds.map((b) {
                                                   final ten = c.activeTenancyForBed(b.id);
                                                   final isOcc = ten != null;
                                                   final isNotice = b.status == 'notice';
                                                   final isHold = !isOcc && heldBedIds.contains(b.id);
-
-                                                  final Color bg = isNotice
-                                                      ? AppTheme.warningBg
-                                                      : (isHold
-                                                          ? AppTheme.infoBg
-                                                          : (isOcc ? AppTheme.successBg : AppTheme.daylightCanvas));
-                                                  final Color border = isNotice
-                                                      ? AppTheme.warningBorder
-                                                      : (isHold
-                                                          ? AppTheme.infoBorder
-                                                          : (isOcc ? AppTheme.successBorder : AppTheme.surfaceBorder));
-                                                  final Color pillCol = isNotice
+                                                  final dotCol = isNotice
                                                       ? AppTheme.warning
                                                       : (isHold
                                                           ? AppTheme.info
-                                                          : (isOcc ? AppTheme.success : AppTheme.textSecondary));
-                                                  final String statusTxt = isNotice
-                                                      ? 'Notice'
-                                                      : (isHold ? 'Token Hold' : (isOcc ? 'Occupied' : 'Vacant'));
-
-                                                  return InkWell(
-                                                    onTap: () => isOcc ? _openTenantInspectorSheet(ten) : _openCheckInSheet(r, b),
-                                                    borderRadius: BorderRadius.circular(12),
-                                                    child: Container(
-                                                      width: cardW,
-                                                      padding: const EdgeInsets.all(10),
-                                                      decoration: BoxDecoration(
-                                                        color: bg,
-                                                        borderRadius: BorderRadius.circular(12),
-                                                        border: Border.all(color: border),
+                                                          : (isOcc ? AppTheme.success : AppTheme.surfaceBorder));
+                                                  return Container(
+                                                    width: 11,
+                                                    height: 11,
+                                                    decoration: BoxDecoration(
+                                                      color: isOcc || isNotice || isHold ? dotCol : Colors.transparent,
+                                                      shape: BoxShape.circle,
+                                                      border: Border.all(
+                                                        color: isOcc || isNotice || isHold ? dotCol : AppTheme.textMuted,
+                                                        width: 1.5,
                                                       ),
-                                                      child: Column(
-                                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                                    ),
+                                                  );
+                                                }).toList(),
+                                              ),
+                                              Text(
+                                                '${inrFormat.format(r.defaultRent)} · ${r.lastMeterReading.toStringAsFixed(0)}u',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  fontSize: 10.5,
+                                                  color: AppTheme.textSecondary,
+                                                  fontFeatures: [FontFeature.tabularFigures()],
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  )
+                                : ListView.builder(
+                                    padding: const EdgeInsets.all(16),
+                                    itemCount: filteredRooms.length,
+                                    itemBuilder: (_, i) {
+                                      final r = filteredRooms[i];
+                                      final rBeds = c.beds.where((b) => b.roomId == r.id).toList();
+                                      final occCount = rBeds
+                                          .where((b) => c.activeTenancyForBed(b.id) != null || b.status == 'occupied')
+                                          .length;
+                                      return Padding(
+                                        padding: const EdgeInsets.only(bottom: 12),
+                                        child: Card(
+                                          child: Padding(
+                                            padding: const EdgeInsets.all(14),
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Row(
+                                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                                  children: [
+                                                    Expanded(
+                                                      child: Row(
                                                         children: [
-                                                          Row(
-                                                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                                            children: [
-                                                              Text(
-                                                                'Bed ${b.bedLabel}',
-                                                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+                                                          Container(
+                                                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                                                            decoration: BoxDecoration(
+                                                              color: primary.withValues(alpha: 0.12),
+                                                              borderRadius: BorderRadius.circular(8),
+                                                            ),
+                                                            child: Text(
+                                                              'Rm ${r.roomNo}',
+                                                              style: TextStyle(
+                                                                color: primary,
+                                                                fontWeight: FontWeight.w700,
+                                                                fontSize: 12,
                                                               ),
-                                                              StatusPill(text: statusTxt, color: pillCol),
-                                                            ],
-                                                          ),
-                                                          const SizedBox(height: 6),
-                                                          Text(
-                                                            isOcc ? ten.tenantName : '+ Tap to Check-in',
-                                                            maxLines: 1,
-                                                            overflow: TextOverflow.ellipsis,
-                                                            style: TextStyle(
-                                                              fontSize: 12.5,
-                                                              fontWeight: FontWeight.w600,
-                                                              color: isOcc ? AppTheme.textPrimary : primary,
                                                             ),
                                                           ),
-                                                          Text(
-                                                            isOcc
-                                                                ? '${inrFormat.format(ten.monthlyRent)} · ${ten.billingCycle == 'first_to_first' ? '1st-1st' : 'Join'}'
-                                                                : '${inrFormat.format(r.defaultRent)}/mo',
-                                                            style: const TextStyle(
-                                                              fontSize: 11,
-                                                              color: AppTheme.textSecondary,
-                                                              fontFeatures: [FontFeature.tabularFigures()],
+                                                          const SizedBox(width: 8),
+                                                          Flexible(
+                                                            child: Text(
+                                                              c.propertyName(r.propertyId),
+                                                              overflow: TextOverflow.ellipsis,
+                                                              style: const TextStyle(
+                                                                fontWeight: FontWeight.w500,
+                                                                fontSize: 12,
+                                                                color: AppTheme.textSecondary,
+                                                              ),
                                                             ),
                                                           ),
                                                         ],
                                                       ),
                                                     ),
-                                                  );
-                                                }).toList(),
-                                              );
-                                            },
+                                                    const SizedBox(width: 8),
+                                                    Container(
+                                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                                      decoration: BoxDecoration(
+                                                        color: AppTheme.daylightCanvas,
+                                                        borderRadius: BorderRadius.circular(8),
+                                                        border: Border.all(color: AppTheme.surfaceBorder),
+                                                      ),
+                                                      child: Text(
+                                                        '${r.lastMeterReading.toStringAsFixed(0)} kWh · $occCount/${rBeds.length}',
+                                                        style: const TextStyle(
+                                                          fontSize: 11,
+                                                          fontWeight: FontWeight.w600,
+                                                          color: AppTheme.textPrimary,
+                                                          fontFeatures: [FontFeature.tabularFigures()],
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                                const SizedBox(height: 10),
+                                                LayoutBuilder(
+                                                  builder: (ctx, constraints) {
+                                                    final cardW = rBeds.length == 1
+                                                        ? constraints.maxWidth
+                                                        : (constraints.maxWidth - 8) / 2;
+                                                    return Wrap(
+                                                      spacing: 8,
+                                                      runSpacing: 8,
+                                                      children: rBeds
+                                                          .map((b) => _buildBedCard(r, b, cardW, heldBedIds, primary))
+                                                          .toList(),
+                                                    );
+                                                  },
+                                                ),
+                                              ],
+                                            ),
                                           ),
-                                        ],
-                                      ),
-                                    ),
+                                        ),
+                                      );
+                                    },
                                   ),
-                                );
-                              },
-                            ),
-                    ),
-                  ],
-                ),
+                      ),
+                    ],
+                  ),
 
                 // TAB 2: LEADS & BED HOLDS
                 Column(

@@ -29,6 +29,7 @@ class AppController extends ChangeNotifier {
   String role = ''; // 'owner', 'caretaker', 'tenant'
   String? assignedPropertyId;
   bool needsOrgSetup = false;
+  bool caretakerUnassigned = false;
   bool ownerGroundOpsMode = false;
 
   // 22-Table Enterprise Store
@@ -184,7 +185,9 @@ class AppController extends ChangeNotifier {
     currentUser = null;
     org = null;
     role = '';
+    assignedPropertyId = null;
     needsOrgSetup = false;
+    caretakerUnassigned = false;
     ownerGroundOpsMode = false;
     brand = _baseBrand;
     properties = [];
@@ -214,6 +217,7 @@ class AppController extends ChangeNotifier {
     if (uid == null) return;
     currentUser = _sb.auth.currentUser;
     loading = true;
+    caretakerUnassigned = false;
     errorMessage = null;
     notifyListeners();
 
@@ -271,25 +275,69 @@ class AppController extends ChangeNotifier {
         _sb.from('leave_requests').select().eq('org_id', orgId).order('created_at', ascending: false),
       ]);
 
-      properties = (results[0] as List).map((e) => PgProperty.fromMap(e)).toList();
-      rooms = (results[1] as List).map((e) => PgRoom.fromMap(e)).toList();
-      beds = (results[2] as List).map((e) => PgBed.fromMap(e)).toList();
-      tenancies = (results[3] as List).map((e) => PgTenancy.fromMap(e)).toList();
-      meterReadings = (results[4] as List).map((e) => PgMeterReading.fromMap(e)).toList();
-      invoices = (results[5] as List).map((e) => PgInvoice.fromMap(e)).toList();
-      payments = (results[6] as List).map((e) => PgPayment.fromMap(e)).toList();
-      cashEntries = (results[7] as List).map((e) => PgCashEntry.fromMap(e)).toList();
-      complaints = (results[8] as List).map((e) => PgComplaint.fromMap(e)).toList();
-      visitors = (results[9] as List).map((e) => PgVisitor.fromMap(e)).toList();
-      notices = (results[10] as List).map((e) => PgNotice.fromMap(e)).toList();
-      documents = (results[11] as List).map((e) => PgDocumentItem.fromMap(e)).toList();
-      roomTransfers = (results[12] as List).map((e) => PgRoomTransfer.fromMap(e)).toList();
-      settlements = (results[13] as List).map((e) => PgSettlement.fromMap(e)).toList();
-      leaveRequests = (results[14] as List).map((e) => PgLeaveRequest.fromMap(e)).toList();
+      final allProps = (results[0] as List).map((e) => PgProperty.fromMap(e)).toList();
+
+      // Strict Caretaker-to-PG scoping: a caretaker operates ONLY the PG assigned by the Owner.
+      String? caretakerPropId;
+      if (role == 'caretaker') {
+        if (assignedPropertyId != null && allProps.any((p) => p.id == assignedPropertyId)) {
+          caretakerPropId = assignedPropertyId;
+        } else if (allProps.length == 1) {
+          caretakerPropId = allProps.first.id;
+        } else {
+          caretakerUnassigned = true;
+          properties = [];
+          rooms = [];
+          beds = [];
+          tenancies = [];
+          meterReadings = [];
+          invoices = [];
+          payments = [];
+          cashEntries = [];
+          complaints = [];
+          visitors = [];
+          notices = [];
+          documents = [];
+          roomTransfers = [];
+          settlements = [];
+          leaveRequests = [];
+          leads = [];
+          loading = false;
+          notifyListeners();
+          return;
+        }
+      }
+
+      List<dynamic> scopeRows(dynamic raw, {bool allowNullProp = false}) {
+        final list = raw as List;
+        if (caretakerPropId == null) return list;
+        return list.where((e) {
+          final p = e['property_id'] as String?;
+          return p == caretakerPropId || (allowNullProp && p == null);
+        }).toList();
+      }
+
+      properties = caretakerPropId == null
+          ? allProps
+          : allProps.where((p) => p.id == caretakerPropId).toList();
+      rooms = scopeRows(results[1]).map((e) => PgRoom.fromMap(e)).toList();
+      beds = scopeRows(results[2]).map((e) => PgBed.fromMap(e)).toList();
+      tenancies = scopeRows(results[3]).map((e) => PgTenancy.fromMap(e)).toList();
+      meterReadings = scopeRows(results[4]).map((e) => PgMeterReading.fromMap(e)).toList();
+      invoices = scopeRows(results[5]).map((e) => PgInvoice.fromMap(e)).toList();
+      payments = scopeRows(results[6]).map((e) => PgPayment.fromMap(e)).toList();
+      cashEntries = scopeRows(results[7]).map((e) => PgCashEntry.fromMap(e)).toList();
+      complaints = scopeRows(results[8]).map((e) => PgComplaint.fromMap(e)).toList();
+      visitors = scopeRows(results[9]).map((e) => PgVisitor.fromMap(e)).toList();
+      notices = scopeRows(results[10], allowNullProp: true).map((e) => PgNotice.fromMap(e)).toList();
+      documents = scopeRows(results[11], allowNullProp: true).map((e) => PgDocumentItem.fromMap(e)).toList();
+      roomTransfers = scopeRows(results[12]).map((e) => PgRoomTransfer.fromMap(e)).toList();
+      settlements = scopeRows(results[13]).map((e) => PgSettlement.fromMap(e)).toList();
+      leaveRequests = scopeRows(results[14]).map((e) => PgLeaveRequest.fromMap(e)).toList();
 
       if (role == 'owner' || role == 'caretaker') {
         final leadRows = await _sb.from('leads').select().eq('org_id', orgId).order('created_at', ascending: false);
-        leads = (leadRows as List).map((e) => PgLead.fromMap(e)).toList();
+        leads = scopeRows(leadRows).map((e) => PgLead.fromMap(e)).toList();
       }
 
       if (role == 'owner') {
@@ -992,6 +1040,23 @@ class AppController extends ChangeNotifier {
         final err = (resp.data is Map ? resp.data['error'] : null) ?? 'Action failed';
         throw Exception(err.toString());
       }
+      await loadWorkspace();
+    });
+  }
+
+  /// Updates the PG assigned to an existing team member under Owner `mem_manage` RLS.
+  Future<void> reassignMemberProperty({
+    required String userId,
+    required String memberRole,
+    required String propertyId,
+  }) async {
+    await _runGuarded(() async {
+      await _sb
+          .from('org_memberships')
+          .update({'assigned_property_id': propertyId})
+          .eq('org_id', org!.id)
+          .eq('user_id', userId)
+          .eq('role', memberRole);
       await loadWorkspace();
     });
   }

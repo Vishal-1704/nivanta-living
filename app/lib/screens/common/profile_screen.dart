@@ -1,9 +1,11 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../../core/app_controller.dart';
+import '../../core/models.dart';
 import '../../core/photo_helper.dart';
 import '../../core/theme.dart';
 import '../../widgets/common_widgets.dart';
+import '../../widgets/pg_setup_sheets.dart';
 
 class ProfileScreen extends StatefulWidget {
   final AppController ctrl;
@@ -100,6 +102,74 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 18),
 
+              // Properties & Rooms Setup (Moved out of daily Rooms browse screen)
+              _buildSectionHeader('PROPERTIES & ROOMS SETUP'),
+              Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppTheme.surfaceBorder),
+                ),
+                child: Column(
+                  children: [
+                    if (c.properties.isEmpty)
+                      const ListTile(
+                        title: Text('No properties added yet', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500)),
+                        subtitle: Text('Add your first PG property, then generate rooms & beds.', style: TextStyle(fontSize: 12)),
+                      )
+                    else
+                      ...c.properties.asMap().entries.map((entry) {
+                        final idx = entry.key;
+                        final p = entry.value;
+                        final roomCount = c.rooms.where((r) => r.propertyId == p.id).length;
+                        final bedCount = c.beds.where((b) => b.propertyId == p.id).length;
+                        return Column(
+                          children: [
+                            if (idx > 0) const Divider(height: 1, color: AppTheme.surfaceBorder),
+                            ListTile(
+                              leading: Icon(Icons.apartment_rounded, color: primary),
+                              title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                              subtitle: Text(
+                                '${p.city} · ₹${p.electricityRate.toStringAsFixed(0)}/kWh · $roomCount rooms ($bedCount beds)',
+                                style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                              ),
+                              trailing: TextButton.icon(
+                                onPressed: () => showAddRoomSheet(context, c, initialPropertyId: p.id),
+                                icon: const Icon(Icons.add_rounded, size: 16),
+                                label: const Text('Room'),
+                              ),
+                            ),
+                          ],
+                        );
+                      }),
+                    const Divider(height: 1, color: AppTheme.surfaceBorder),
+                    Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () => showAddPropertySheet(context, c),
+                              icon: const Icon(Icons.add_business_rounded, size: 17),
+                              label: const Text('Add Property', maxLines: 1, overflow: TextOverflow.ellipsis),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: ElevatedButton.icon(
+                              onPressed: () => showAddRoomSheet(context, c),
+                              icon: const Icon(Icons.meeting_room_outlined, size: 17),
+                              label: const Text('Add Room', maxLines: 1, overflow: TextOverflow.ellipsis),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
+
               // PG Brand, UPI & Public Storefront
               _buildSectionHeader('PG BRAND, UPI & DOCUMENTS'),
               Container(
@@ -164,22 +234,50 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         onPressed: () => _openInviteMemberSheet(context),
                       ),
                     ),
-                    ...c.members.where((m) => m.role != 'owner').map((m) => Column(
-                          children: [
-                            const Divider(height: 1, color: AppTheme.surfaceBorder),
-                            ListTile(
-                              title: Text(
-                                '${m.fullName.isEmpty ? m.phone : m.fullName} (${m.role.toUpperCase()})',
-                                style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13.5),
-                              ),
-                              subtitle: Text('Phone: ${m.phone}', style: const TextStyle(fontSize: 12)),
-                              trailing: TextButton(
-                                onPressed: () => _openResetMemberPassDialog(context, m.userId, m.fullName),
-                                child: const Text('Reset PIN'),
-                              ),
+                    ...c.members.where((m) => m.role != 'owner').map((m) {
+                      final assignedPg = m.assignedPropertyId != null
+                          ? c.properties.where((p) => p.id == m.assignedPropertyId).firstOrNull?.name
+                          : null;
+                      final isCaretaker = m.role == 'caretaker';
+                      return Column(
+                        children: [
+                          const Divider(height: 1, color: AppTheme.surfaceBorder),
+                          ListTile(
+                            title: Text(
+                              '${m.fullName.isEmpty ? m.phone : m.fullName} · ${m.role[0].toUpperCase()}${m.role.substring(1)}',
+                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
                             ),
-                          ],
-                        )),
+                            subtitle: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('Phone: ${m.phone}', style: const TextStyle(fontSize: 12)),
+                                if (isCaretaker) ...[
+                                  const SizedBox(height: 4),
+                                  StatusPill(
+                                    text: assignedPg != null ? 'PG: $assignedPg' : 'No PG Assigned',
+                                    color: assignedPg != null ? primary : AppTheme.warning,
+                                  ),
+                                ],
+                              ],
+                            ),
+                            trailing: Wrap(
+                              spacing: 2,
+                              children: [
+                                if (isCaretaker && c.properties.isNotEmpty)
+                                  TextButton(
+                                    onPressed: () => _openReassignPropertyDialog(context, m),
+                                    child: const Text('Assign PG', style: TextStyle(fontSize: 12)),
+                                  ),
+                                TextButton(
+                                  onPressed: () => _openResetMemberPassDialog(context, m.userId, m.fullName),
+                                  child: const Text('Reset PIN', style: TextStyle(fontSize: 12)),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      );
+                    }),
                   ],
                 ),
               ),
@@ -452,9 +550,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 isExpanded: true,
                 items: const [
                   DropdownMenuItem(value: 'agreement', child: Text('PG Rental Agreement')),
-                  DropdownMenuItem(value: 'kyc', child: Text('Tenant ID / KYC')),
-                  DropdownMenuItem(value: 'police_verification', child: Text('Police Verification')),
-                  DropdownMenuItem(value: 'pg_rules', child: Text('House Rules PDF/Photo')),
+                  DropdownMenuItem(value: 'kyc_meta', child: Text('Tenant ID / KYC')),
+                  DropdownMenuItem(value: 'house_rules', child: Text('House Rules PDF/Photo')),
+                  DropdownMenuItem(value: 'other', child: Text('Other / Police Verification')),
                 ],
                 onChanged: (v) => setS(() => docType = v!),
                 decoration: const InputDecoration(labelText: 'Document Type'),
@@ -513,7 +611,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final emailCtrl = TextEditingController();
     final passCtrl = TextEditingController();
     String role = 'caretaker';
-    String? propId = c.properties.isNotEmpty ? c.properties.first.id : null;
+    if (c.properties.isEmpty) {
+      showSnack(context, 'Add a PG Property first before inviting a Caretaker or Tenant.', isError: true);
+      return;
+    }
+    String propId = c.properties.first.id;
 
     showModalBottomSheet(
       context: context,
@@ -534,24 +636,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   initialValue: role,
                   isExpanded: true,
                   items: const [
-                    DropdownMenuItem(value: 'caretaker', child: Text('Caretaker')),
-                    DropdownMenuItem(value: 'tenant', child: Text('Tenant')),
+                    DropdownMenuItem(value: 'caretaker', child: Text('Caretaker (Assigned PG Only)')),
+                    DropdownMenuItem(value: 'tenant', child: Text('Tenant (Resident)')),
                   ],
                   onChanged: (v) => setS(() => role = v!),
                   decoration: const InputDecoration(labelText: 'Role'),
                 ),
                 const SizedBox(height: 8),
-                if (c.properties.isNotEmpty)
-                  DropdownButtonFormField<String?>(
-                    initialValue: propId,
-                    isExpanded: true,
-                    items: [
-                      const DropdownMenuItem(value: null, child: Text('All Properties')),
-                      ...c.properties.map((p) => DropdownMenuItem(value: p.id, child: Text(p.name, overflow: TextOverflow.ellipsis))),
-                    ],
-                    onChanged: (v) => setS(() => propId = v),
-                    decoration: const InputDecoration(labelText: 'Assigned Property'),
-                  ),
+                DropdownButtonFormField<String>(
+                  initialValue: propId,
+                  isExpanded: true,
+                  items: c.properties
+                      .map((p) => DropdownMenuItem(value: p.id, child: Text(p.name, overflow: TextOverflow.ellipsis)))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setS(() => propId = v);
+                  },
+                  decoration: const InputDecoration(labelText: 'Assigned PG Property *'),
+                ),
                 const SizedBox(height: 8),
                 TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Full Name')),
                 const SizedBox(height: 8),
@@ -588,6 +690,53 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  void _openReassignPropertyDialog(BuildContext context, PgMember m) {
+    final c = widget.ctrl;
+    if (c.properties.isEmpty) return;
+    String selectedProp = (m.assignedPropertyId != null && c.properties.any((p) => p.id == m.assignedPropertyId))
+        ? m.assignedPropertyId!
+        : c.properties.first.id;
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => AlertDialog(
+          title: Text('Assign PG · ${m.fullName.isEmpty ? m.phone : m.fullName}',
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+          content: DropdownButtonFormField<String>(
+            initialValue: selectedProp,
+            isExpanded: true,
+            items: c.properties
+                .map((p) => DropdownMenuItem(value: p.id, child: Text(p.name, overflow: TextOverflow.ellipsis)))
+                .toList(),
+            onChanged: (v) {
+              if (v != null) setS(() => selectedProp = v);
+            },
+            decoration: const InputDecoration(labelText: 'Assigned PG Property'),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: () async {
+                Navigator.pop(ctx);
+                try {
+                  await c.reassignMemberProperty(
+                    userId: m.userId,
+                    memberRole: m.role,
+                    propertyId: selectedProp,
+                  );
+                  if (context.mounted) showSnack(context, 'Caretaker assigned to PG!');
+                } catch (e) {
+                  if (context.mounted) showSnack(context, e.toString(), isError: true);
+                }
+              },
+              child: const Text('Save Assignment'),
+            ),
+          ],
         ),
       ),
     );

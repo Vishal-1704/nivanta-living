@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import '../../core/app_controller.dart';
 import '../../core/models.dart';
+import '../../core/photo_helper.dart';
 import '../../core/theme.dart';
 import '../../widgets/common_widgets.dart';
 
@@ -28,7 +28,7 @@ class TenantHomeScreen extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(ctrl.t('pay_upi_utr'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                Text(ctrl.t('pay_upi_utr'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.all(14),
@@ -49,7 +49,7 @@ class TenantHomeScreen extends StatelessWidget {
                           Expanded(
                             child: Text(
                               ctrl.org?.ownerUpiId.isNotEmpty == true ? ctrl.org!.ownerUpiId : 'Ask PG Owner for UPI ID',
-                              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
+                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
                             ),
                           ),
                           if (ctrl.org?.ownerUpiQrUrl.isNotEmpty == true)
@@ -78,14 +78,15 @@ class TenantHomeScreen extends StatelessWidget {
                 const SizedBox(height: 10),
                 OutlinedButton.icon(
                   onPressed: () async {
-                    final x = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 75);
-                    if (x != null) {
-                      final b = await x.readAsBytes();
-                      setS(() => proofBytes = b);
-                    }
+                    final b = await pickAndCompressPhoto(ctx, title: 'Attach Payment Screenshot');
+                    if (b != null) setS(() => proofBytes = b);
                   },
                   icon: Icon(proofBytes != null ? Icons.check_circle : Icons.image_rounded),
-                  label: Text(proofBytes != null ? ctrl.t('photo_attached') : 'Attach Payment Screenshot (Optional)'),
+                  label: Text(
+                    proofBytes != null
+                        ? '${ctrl.t('photo_attached')} (${(proofBytes!.length / 1024).toStringAsFixed(0)} KB)'
+                        : 'Attach Payment Screenshot (Optional)',
+                  ),
                 ),
                 const SizedBox(height: 16),
                 ElevatedButton(
@@ -269,10 +270,14 @@ class TenantHomeScreen extends StatelessWidget {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              'Rent ${inrFormat.format(latestInv.rentAmount)} + Sub-Meter ${inrFormat.format(latestInv.electricityAmount)}',
-                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
+                            Expanded(
+                              child: Text(
+                                'Rent ${inrFormat.format(latestInv.rentAmount)} + Sub-Meter ${inrFormat.format(latestInv.electricityAmount)}',
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
+                              ),
                             ),
+                            const SizedBox(width: 8),
                             StatusPill(
                               text: latestInv.status == 'paid'
                                   ? ctrl.t('paid')
@@ -293,16 +298,19 @@ class TenantHomeScreen extends StatelessWidget {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              'Sub-Meter Split (${latestMeter.units.toStringAsFixed(0)} kWh ÷ ${latestMeter.occupiedCount} Occupied)',
-                              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: AppTheme.muted),
+                            Expanded(
+                              child: Text(
+                                'Sub-Meter Split (${latestMeter.units.toStringAsFixed(0)} kWh ÷ ${latestMeter.occupiedCount} Occupied)',
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppTheme.muted),
+                              ),
                             ),
                             if (latestMeter.photoUrl.isNotEmpty)
                               InkWell(
                                 onTap: () => showImagePreviewDialog(context, latestMeter.photoUrl, 'Meter Photo Proof'),
                                 child: const Text(
                                   'Photo Proof ↗',
-                                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: AppTheme.success),
+                                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppTheme.success),
                                 ),
                               ),
                           ],
@@ -333,7 +341,7 @@ class TenantHomeScreen extends StatelessWidget {
                                             inrFormat.format(latestMeter.perTenantShare),
                                             style: const TextStyle(
                                               fontSize: 14,
-                                              fontWeight: FontWeight.w900,
+                                              fontWeight: FontWeight.w600,
                                               fontFeatures: [FontFeature.tabularFigures()],
                                             ),
                                           ),
@@ -359,14 +367,14 @@ class TenantHomeScreen extends StatelessWidget {
           ),
 
           const SizedBox(height: 18),
-          Text(ctrl.t('notices'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+          Text(ctrl.t('notices'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
           ...ctrl.notices.map((n) => Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Card(
                   child: ListTile(
                     leading: Icon(Icons.campaign_rounded, color: ctrl.brand.primaryColor),
-                    title: Text(n.title, style: const TextStyle(fontWeight: FontWeight.w800)),
+                    title: Text(n.title, style: const TextStyle(fontWeight: FontWeight.w600)),
                     subtitle: Text(n.body),
                   ),
                 ),

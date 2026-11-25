@@ -51,6 +51,26 @@ Deno.serve(async (req) => {
       })
     }
 
+    if (action === 'reassign_property') {
+      if (!target_user_id || !assigned_property_id) {
+        return new Response(JSON.stringify({ error: 'target_user_id and assigned_property_id required' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        })
+      }
+      const { error: updErr } = await supabaseAdmin
+        .from('org_memberships')
+        .update({ assigned_property_id })
+        .eq('org_id', org_id)
+        .eq('user_id', target_user_id)
+      if (updErr) throw updErr
+
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+
     if (action === 'reset_password') {
       if (!target_user_id || !password) {
         return new Response(JSON.stringify({ error: 'target_user_id and password required' }), {

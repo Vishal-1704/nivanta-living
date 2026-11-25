@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/app_controller.dart';
+import '../../core/theme.dart';
 import '../../widgets/common_widgets.dart';
 import 'caretaker_cash_screen.dart';
 import 'caretaker_home_screen.dart';
@@ -26,6 +27,10 @@ class _CaretakerShellState extends State<CaretakerShell> {
   @override
   Widget build(BuildContext context) {
     final c = widget.ctrl;
+    final assignedPgName = !widget.isOwnerOverride && c.properties.isNotEmpty
+        ? '${c.properties.first.name} · Ops'
+        : (c.caretakerUnassigned ? 'Unassigned PG' : 'Ground Ops');
+
     final pages = [
       CaretakerHomeScreen(ctrl: c, onJumpTab: (i) => setState(() => _index = i)),
       CaretakerMetersScreen(ctrl: c),
@@ -36,7 +41,7 @@ class _CaretakerShellState extends State<CaretakerShell> {
     return Scaffold(
       appBar: BrandAppBar(
         ctrl: c,
-        subtitle: 'Ground Ops',
+        subtitle: assignedPgName,
         showProfileAction: !widget.isOwnerOverride,
         extraActions: widget.isOwnerOverride
             ? [
@@ -56,8 +61,58 @@ class _CaretakerShellState extends State<CaretakerShell> {
               ]
             : null,
       ),
-      body: c.loading ? const Center(child: CircularProgressIndicator()) : pages[_index],
-      bottomNavigationBar: NavigationBar(
+      body: c.loading
+          ? const Center(child: CircularProgressIndicator())
+          : (c.caretakerUnassigned && !widget.isOwnerOverride)
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.apartment_rounded, size: 42, color: AppTheme.warning),
+                            const SizedBox(height: 12),
+                            const Text(
+                              'No PG Assigned Yet',
+                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                            ),
+                            const SizedBox(height: 6),
+                            const Text(
+                              'Ask your PG Owner to assign a specific PG property to your account under Manage -> Caretaker & Resident Logins.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+                            ),
+                            const SizedBox(height: 16),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                OutlinedButton.icon(
+                                  onPressed: c.loadWorkspace,
+                                  icon: const Icon(Icons.refresh_rounded, size: 16),
+                                  label: const Text('Refresh'),
+                                ),
+                                const SizedBox(width: 10),
+                                FilledButton.icon(
+                                  style: FilledButton.styleFrom(backgroundColor: AppTheme.danger),
+                                  onPressed: c.signOut,
+                                  icon: const Icon(Icons.logout_rounded, size: 16),
+                                  label: const Text('Logout'),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+              : pages[_index],
+      bottomNavigationBar: (c.caretakerUnassigned && !widget.isOwnerOverride)
+          ? null
+          : NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),
         destinations: [

@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import '../../core/app_controller.dart';
+import '../../core/photo_helper.dart';
 import '../../core/theme.dart';
 import '../../widgets/common_widgets.dart';
 
@@ -29,7 +29,7 @@ class TenantMoreScreen extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(ctrl.t('pre_notify_visitor'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+            Text(ctrl.t('pre_notify_visitor'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
             const SizedBox(height: 12),
             TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Visitor Name')),
             const SizedBox(height: 8),
@@ -75,7 +75,7 @@ class TenantMoreScreen extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(ctrl.t('leave_request'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+            Text(ctrl.t('leave_request'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
             const SizedBox(height: 12),
             TextField(
               controller: daysCtrl,
@@ -122,20 +122,21 @@ class TenantMoreScreen extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(ctrl.t('upload_document'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+              Text(ctrl.t('upload_document'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
               const SizedBox(height: 12),
               TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'Document Title')),
               const SizedBox(height: 10),
               OutlinedButton.icon(
                 onPressed: () async {
-                  final x = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 80);
-                  if (x != null) {
-                    final b = await x.readAsBytes();
-                    setS(() => bytes = b);
-                  }
+                  final b = await pickAndCompressPhoto(ctx, title: 'ID / Agreement Document');
+                  if (b != null) setS(() => bytes = b);
                 },
                 icon: Icon(bytes != null ? Icons.check_circle : Icons.badge_rounded),
-                label: Text(bytes != null ? ctrl.t('photo_attached') : 'Select ID / Agreement Image'),
+                label: Text(
+                  bytes != null
+                      ? '${ctrl.t('photo_attached')} (${(bytes!.length / 1024).toStringAsFixed(0)} KB)'
+                      : 'Select / Capture ID or Agreement',
+                ),
               ),
               const SizedBox(height: 14),
               ElevatedButton(
@@ -173,7 +174,7 @@ class TenantMoreScreen extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(ctrl.t('change_password'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+            Text(ctrl.t('change_password'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
             const SizedBox(height: 12),
             TextField(controller: passCtrl, obscureText: true, decoration: InputDecoration(labelText: ctrl.t('password'))),
             const SizedBox(height: 14),
@@ -202,28 +203,28 @@ class TenantMoreScreen extends StatelessWidget {
             children: [
               ListTile(
                 leading: const Icon(Icons.person_pin_rounded),
-                title: Text(ctrl.t('pre_notify_visitor'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                title: Text(ctrl.t('pre_notify_visitor'), style: const TextStyle(fontWeight: FontWeight.w600)),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => _openPreNotifyVisitorSheet(context),
               ),
               const Divider(height: 1),
               ListTile(
                 leading: const Icon(Icons.luggage_rounded),
-                title: Text(ctrl.t('leave_request'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                title: Text(ctrl.t('leave_request'), style: const TextStyle(fontWeight: FontWeight.w600)),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => _openLeaveRequestSheet(context),
               ),
               const Divider(height: 1),
               ListTile(
                 leading: const Icon(Icons.upload_file_rounded),
-                title: Text(ctrl.t('upload_document'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                title: Text(ctrl.t('upload_document'), style: const TextStyle(fontWeight: FontWeight.w600)),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => _openUploadKycSheet(context),
               ),
               const Divider(height: 1),
               ListTile(
                 leading: const Icon(Icons.lock_reset_rounded),
-                title: Text(ctrl.t('change_password'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                title: Text(ctrl.t('change_password'), style: const TextStyle(fontWeight: FontWeight.w600)),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => _openChangePasswordSheet(context),
               ),
@@ -265,7 +266,7 @@ class TenantMoreScreen extends StatelessWidget {
         ),
         if (ctrl.leaveRequests.isNotEmpty) ...[
           const SizedBox(height: 16),
-          Text(ctrl.t('leave_request'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+          Text(ctrl.t('leave_request'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
           ...ctrl.leaveRequests.map((lv) => Padding(
                 padding: const EdgeInsets.only(bottom: 8),
@@ -273,7 +274,7 @@ class TenantMoreScreen extends StatelessWidget {
                   child: ListTile(
                     title: Text(
                       '${DateFormat('dd MMM').format(lv.fromDate)} → ${DateFormat('dd MMM').format(lv.toDate)}',
-                      style: const TextStyle(fontWeight: FontWeight.w800),
+                      style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                     subtitle: Text(lv.reason),
                     trailing: StatusPill(text: lv.status, color: AppTheme.info),
@@ -282,7 +283,7 @@ class TenantMoreScreen extends StatelessWidget {
               )),
         ],
         const SizedBox(height: 16),
-        Text(ctrl.t('document_centre'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+        Text(ctrl.t('document_centre'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
         if (ctrl.documents.isEmpty)
           const Card(
@@ -296,7 +297,7 @@ class TenantMoreScreen extends StatelessWidget {
               child: Card(
                 child: ListTile(
                   leading: const Icon(Icons.description_rounded),
-                  title: Text(d.title, style: const TextStyle(fontWeight: FontWeight.w800)),
+                  title: Text(d.title, style: const TextStyle(fontWeight: FontWeight.w600)),
                   subtitle: Text(d.docType.toUpperCase()),
                   trailing: d.fileUrl.isNotEmpty
                       ? IconButton(
