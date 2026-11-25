@@ -9,6 +9,7 @@ import 'screens/auth/owner_setup_wizard.dart';
 import 'screens/caretaker/caretaker_shell.dart';
 import 'screens/owner/owner_shell.dart';
 import 'screens/tenant/tenant_shell.dart';
+import 'widgets/common_widgets.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -24,18 +25,49 @@ Future<void> main() async {
   runApp(NivantaApp(ctrl: controller));
 }
 
-class NivantaApp extends StatelessWidget {
+class NivantaApp extends StatefulWidget {
   final AppController ctrl;
   const NivantaApp({super.key, required this.ctrl});
 
   @override
+  State<NivantaApp> createState() => _NivantaAppState();
+}
+
+class _NivantaAppState extends State<NivantaApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      widget.ctrl.onAppResumed();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final ctrl = widget.ctrl;
     return AnimatedBuilder(
       animation: ctrl,
       builder: (context, _) {
         Widget home;
         if (ctrl.currentUser == null || !ctrl.brand.isSupabaseConfigured) {
           home = LoginScreen(ctrl: ctrl);
+        } else if (!ctrl.hasLoadedWorkspaceOnce && (ctrl.loading || !ctrl.isOnline)) {
+          // Zomato-style skeleton when cold-booting offline or while initial server load runs
+          home = Scaffold(
+            backgroundColor: AppTheme.daylightCanvas,
+            body: OfflineSkeletonView(ctrl: ctrl),
+          );
         } else if (ctrl.needsOrgSetup) {
           home = OwnerSetupWizard(ctrl: ctrl);
         } else if (ctrl.role == 'owner') {

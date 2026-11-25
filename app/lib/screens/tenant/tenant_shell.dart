@@ -33,7 +33,16 @@ class _TenantShellState extends State<TenantShell> {
         subtitle: 'Resident Pass',
         showProfileAction: true,
       ),
-      body: c.loading ? const Center(child: CircularProgressIndicator()) : pages[_index],
+      body: Column(
+        children: [
+          OnlineStatusBanner(ctrl: c),
+          Expanded(
+            child: (c.loading && !c.hasLoadedWorkspaceOnce)
+                ? OfflineSkeletonView(ctrl: c)
+                : pages[_index],
+          ),
+        ],
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),

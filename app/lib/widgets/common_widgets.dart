@@ -257,3 +257,221 @@ void showSnack(BuildContext context, String msg, {bool isError = false}) {
     ),
   );
 }
+
+/// Global connectivity & background sync bar.
+/// Shows immediately whenever device is offline or outbox updates are awaiting sync.
+class OnlineStatusBanner extends StatelessWidget {
+  final AppController ctrl;
+  const OnlineStatusBanner({super.key, required this.ctrl});
+
+  @override
+  Widget build(BuildContext context) {
+    if (ctrl.isOnline && ctrl.pendingOutboxCount == 0 && !ctrl.syncingOutbox) {
+      return const SizedBox.shrink();
+    }
+
+    final isOffline = !ctrl.isOnline;
+    final bg = isOffline ? AppTheme.dangerBg : AppTheme.infoBg;
+    final fg = isOffline ? AppTheme.danger : AppTheme.info;
+    final msg = isOffline
+        ? (ctrl.pendingOutboxCount > 0
+            ? 'Offline · ${ctrl.pendingOutboxCount} update(s) queued to sync'
+            : 'No internet · App needs connection to update PG data')
+        : (ctrl.syncingOutbox
+            ? 'Syncing ${ctrl.pendingOutboxCount} queued update(s)...'
+            : '${ctrl.pendingOutboxCount} update(s) pending sync');
+
+    return Material(
+      color: bg,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: fg.withValues(alpha: 0.25))),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              isOffline ? Icons.wifi_off_rounded : Icons.cloud_sync_rounded,
+              size: 16,
+              color: fg,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                msg,
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg),
+              ),
+            ),
+            TextButton(
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                foregroundColor: fg,
+              ),
+              onPressed: ctrl.syncingOutbox
+                  ? null
+                  : () async {
+                      final ok = await ctrl.pingServer();
+                      if (ok) {
+                        await ctrl.flushOutbox();
+                        await ctrl.loadWorkspace(quiet: true);
+                      }
+                    },
+              child: const Text('Retry', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Zomato-style animated shimmer skeleton shown during cold boot or when server ping fails before first load.
+class OfflineSkeletonView extends StatefulWidget {
+  final AppController ctrl;
+  const OfflineSkeletonView({super.key, required this.ctrl});
+
+  @override
+  State<OfflineSkeletonView> createState() => _OfflineSkeletonViewState();
+}
+
+class _OfflineSkeletonViewState extends State<OfflineSkeletonView> with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  Widget _box(double width, double height, {double radius = 12}) {
+    return AnimatedBuilder(
+      animation: _pulse,
+      builder: (_, _) => Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          color: Color.lerp(const Color(0xFFE2E8F0), const Color(0xFFF1F5F9), _pulse.value),
+          borderRadius: BorderRadius.circular(radius),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.ctrl;
+    final offline = !c.isOnline;
+
+    return SafeArea(
+      child: Column(
+        children: [
+          OnlineStatusBanner(ctrl: c),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                if (offline)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 14),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppTheme.dangerBorder),
+                    ),
+                    child: Row(
+                      children: [
+                        const CircleAvatar(
+                          backgroundColor: AppTheme.dangerBg,
+                          child: Icon(Icons.cloud_off_rounded, color: AppTheme.danger, size: 20),
+                        ),
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Server Ping Failed', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                              SizedBox(height: 2),
+                              Text(
+                                'Needs active internet to load your PG dashboard.',
+                                style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                              ),
+                            ],
+                          ),
+                        ),
+                        FilledButton(
+                          onPressed: () async {
+                            final ok = await c.pingServer();
+                            if (ok) await c.loadWorkspace();
+                          },
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  ),
+                // Top Pulse Card Skeleton
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: AppTheme.surfaceBorder),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [_box(110, 14), _box(72, 22, radius: 999)],
+                      ),
+                      const SizedBox(height: 16),
+                      _box(160, 28),
+                      const SizedBox(height: 14),
+                      _box(double.infinity, 10),
+                      const SizedBox(height: 16),
+                      _box(double.infinity, 42),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                // 2x2 Grid Skeleton
+                Row(
+                  children: [
+                    Expanded(child: _box(double.infinity, 90, radius: 16)),
+                    const SizedBox(width: 10),
+                    Expanded(child: _box(double.infinity, 90, radius: 16)),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(child: _box(double.infinity, 90, radius: 16)),
+                    const SizedBox(width: 10),
+                    Expanded(child: _box(double.infinity, 90, radius: 16)),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                _box(double.infinity, 74, radius: 16),
+                const SizedBox(height: 10),
+                _box(double.infinity, 74, radius: 16),
+                if (c.currentUser != null) ...[
+                  const SizedBox(height: 18),
+                  TextButton.icon(
+                    onPressed: c.signOut,
+                    icon: const Icon(Icons.logout_rounded, size: 16, color: AppTheme.danger),
+                    label: const Text('Logout', style: TextStyle(color: AppTheme.danger)),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

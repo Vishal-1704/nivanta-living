@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/app_controller.dart';
+import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../widgets/common_widgets.dart';
 
@@ -65,6 +66,83 @@ class OwnerHomeScreen extends StatelessWidget {
     final clean = phone.replaceAll(RegExp(r'\D'), '');
     if (clean.isEmpty) return;
     await launchUrl(Uri.parse('tel:+91$clean'), mode: LaunchMode.externalApplication);
+  }
+
+  void _openReminderQueueSheet(BuildContext context, List<PgInvoice> pending) {
+    final sentIds = <String>{};
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.78),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text('Send Individual WhatsApp Reminders',
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Opens each resident\'s private WhatsApp chat with their exact due amount. (Zero-tap background dispatch requires WhatsApp Business Cloud API.)',
+                    style: TextStyle(fontSize: 11.5, color: AppTheme.textSecondary),
+                  ),
+                  const SizedBox(height: 12),
+                  Flexible(
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: pending.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1, color: AppTheme.surfaceBorder),
+                      itemBuilder: (_, i) {
+                        final inv = pending[i];
+                        final ten = ctrl.tenancyById(inv.tenancyId);
+                        final roomTxt = ten != null ? ctrl.roomLabel(ten.roomId) : '-';
+                        final isSent = sentIds.contains(inv.id);
+                        return ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(
+                            '${ten?.tenantName ?? 'Tenant'} · $roomTxt',
+                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                          ),
+                          subtitle: Text(
+                            'Due ${inrFormat.format(inv.balanceDue)} (${inv.billingMonth})${(ten?.tenantPhone ?? '').isEmpty ? ' · No phone saved' : ''}',
+                            style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                          ),
+                          trailing: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: isSent ? AppTheme.textSecondary : AppTheme.success,
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            ),
+                            onPressed: (ten?.tenantPhone ?? '').isEmpty
+                                ? null
+                                : () {
+                                    setS(() => sentIds.add(inv.id));
+                                    ctrl.shareOnWhatsApp(
+                                      phone: ten!.tenantPhone,
+                                      message:
+                                          'Hi ${ten.tenantName}, gentle reminder for ${inv.billingMonth} PG rent of ${inrFormat.format(inv.balanceDue)} at ${ctrl.brand.appName} ($roomTxt). Pay via UPI: ${ctrl.org?.ownerUpiId ?? ''}',
+                                    );
+                                  },
+                            icon: Icon(isSent ? Icons.check_rounded : Icons.chat_rounded, size: 15),
+                            label: Text(isSent ? 'Opened' : 'Send', style: const TextStyle(fontSize: 12)),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -226,15 +304,7 @@ class OwnerHomeScreen extends StatelessWidget {
                             ? null
                             : () async {
                                 if (pendingInvoices.isNotEmpty) {
-                                  final msg = pendingInvoices.take(8).map((inv) {
-                                    final ten = ctrl.tenancyById(inv.tenancyId);
-                                    return '• ${ten?.tenantName ?? 'Tenant'} (${ten != null ? ctrl.roomLabel(ten.roomId) : '-'}): ${inrFormat.format(inv.balanceDue)}';
-                                  }).join('\n');
-                                  await ctrl.shareOnWhatsApp(
-                                    phone: '',
-                                    message:
-                                        '${ctrl.brand.appName} Rent Reminder (${pendingInvoices.length} pending):\n$msg\nPlease pay directly via UPI to ${ctrl.org?.ownerUpiId.isNotEmpty == true ? ctrl.org!.ownerUpiId : 'Owner UPI'}.',
-                                  );
+                                  _openReminderQueueSheet(context, pendingInvoices);
                                   return;
                                 }
                                 final messenger = ScaffoldMessenger.of(context);
@@ -312,12 +382,12 @@ class OwnerHomeScreen extends StatelessWidget {
                 onTap: () => onJumpToTab(1),
               ),
               _QuickActionCard(
-                icon: Icons.engineering_rounded,
+                icon: Icons.manage_accounts_rounded,
                 iconBg: primary.withValues(alpha: 0.1),
                 iconColor: primary,
-                title: 'Caretaker Mode',
-                subtitle: 'Add tenant / meter',
-                onTap: () => ctrl.setOwnerGroundOps(true),
+                title: 'Properties & Team',
+                subtitle: '${ctrl.properties.length} PGs · Staff',
+                onTap: () => onJumpToTab(4),
               ),
             ],
           ),

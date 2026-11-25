@@ -13,9 +13,12 @@ class CaretakerHomeScreen extends StatelessWidget {
   const CaretakerHomeScreen({super.key, required this.ctrl, required this.onJumpTab});
 
   void _openQuickCheckInSheet(BuildContext context) {
-    final vacantBeds = ctrl.beds.where((b) => b.status == 'vacant').toList();
+    final activePropId = ctrl.activeCarePropertyId;
+    final vacantBeds = ctrl.beds
+        .where((b) => b.status == 'vacant' && (activePropId == null || b.propertyId == activePropId))
+        .toList();
     if (vacantBeds.isEmpty) {
-      showSnack(context, 'No vacant beds available right now.');
+      showSnack(context, 'No vacant beds available in this PG right now.');
       return;
     }
     PgBed selectedBed = vacantBeds.first;
@@ -177,14 +180,31 @@ class CaretakerHomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final openComp = ctrl.complaints.where((k) => k.status != 'resolved').length;
-    final breached = ctrl.complaints.where((k) => k.isSlaBreached).length;
-    final expectedVisitors = ctrl.visitors.where((v) => v.status == 'expected').length;
-    final cashInHand = ctrl.cashInHandForProperty(ctrl.assignedPropertyId);
+    final activePropId = ctrl.activeCarePropertyId;
+    final scopedRooms = activePropId == null
+        ? ctrl.rooms
+        : ctrl.rooms.where((r) => r.propertyId == activePropId).toList();
+    final scopedBeds = activePropId == null
+        ? ctrl.beds
+        : ctrl.beds.where((b) => b.propertyId == activePropId).toList();
+    final scopedComplaints = activePropId == null
+        ? ctrl.complaints
+        : ctrl.complaints.where((k) => k.propertyId == activePropId).toList();
+    final scopedVisitors = activePropId == null
+        ? ctrl.visitors
+        : ctrl.visitors.where((v) => v.propertyId == activePropId).toList();
+    final scopedMeters = activePropId == null
+        ? ctrl.meterReadings
+        : ctrl.meterReadings.where((m) => m.propertyId == activePropId).toList();
+
+    final openComp = scopedComplaints.where((k) => k.status != 'resolved').length;
+    final breached = scopedComplaints.where((k) => k.isSlaBreached).length;
+    final expectedVisitors = scopedVisitors.where((v) => v.status == 'expected').length;
+    final cashInHand = ctrl.cashInHandForProperty(activePropId);
     final primary = ctrl.brand.primaryColor;
 
     return RefreshIndicator(
-      onRefresh: ctrl.loadWorkspace,
+      onRefresh: () => ctrl.loadWorkspace(quiet: true),
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
@@ -207,7 +227,7 @@ class CaretakerHomeScreen extends StatelessWidget {
                         letterSpacing: 0.5,
                       ),
                     ),
-                    StatusPill(text: '${ctrl.rooms.length} Rooms', color: primary),
+                    StatusPill(text: '${scopedRooms.length} Rooms', color: primary),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -279,14 +299,14 @@ class CaretakerHomeScreen extends StatelessWidget {
                 icon: Icons.person_add_alt_1_rounded,
                 color: primary,
                 title: 'New Check-In',
-                subtitle: '${ctrl.beds.where((b) => b.status == 'vacant').length} vacant beds',
+                subtitle: '${scopedBeds.where((b) => b.status == 'vacant').length} vacant beds',
                 onTap: () => _openQuickCheckInSheet(context),
               ),
               _WorkTile(
                 icon: Icons.electric_meter_rounded,
                 color: AppTheme.info,
                 title: 'Meter Reading',
-                subtitle: '${ctrl.rooms.length} rooms tracked',
+                subtitle: '${scopedRooms.length} rooms tracked',
                 onTap: () => onJumpTab(1),
               ),
               _WorkTile(
@@ -329,14 +349,14 @@ class CaretakerHomeScreen extends StatelessWidget {
             ],
           ),
 
-          if (ctrl.meterReadings.isNotEmpty) ...[
+          if (scopedMeters.isNotEmpty) ...[
             const SizedBox(height: 16),
             const Text(
               'Recent Meter Submissions',
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
             ),
             const SizedBox(height: 8),
-            ...ctrl.meterReadings.take(5).map((m) => Padding(
+            ...scopedMeters.take(5).map((m) => Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Card(
                     child: ListTile(

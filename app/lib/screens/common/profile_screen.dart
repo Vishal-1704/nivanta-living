@@ -76,31 +76,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             const SizedBox(height: 18),
 
-            // Owner Workspace Switch
             if (isOwner) ...[
-              _buildSectionHeader('CARETAKER ACCESS'),
-              Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppTheme.surfaceBorder),
-                ),
-                child: SwitchListTile(
-                  secondary: Icon(Icons.engineering_rounded, color: primary),
-                  title: const Text(
-                    'Caretaker Work Mode',
-                    style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14),
-                  ),
-                  subtitle: const Text(
-                    'Add tenants, snap meters, or log cash yourself',
-                    style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
-                  ),
-                  value: c.ownerGroundOpsMode,
-                  activeThumbColor: primary,
-                  onChanged: (val) => c.setOwnerGroundOps(val),
-                ),
-              ),
-              const SizedBox(height: 18),
 
               // Properties & Rooms Setup (Moved out of daily Rooms browse screen)
               _buildSectionHeader('PROPERTIES & ROOMS SETUP'),
@@ -156,66 +132,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     const Divider(height: 1, color: AppTheme.surfaceBorder),
                     Padding(
                       padding: const EdgeInsets.all(12),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: () => showAddPropertySheet(context, c),
-                              icon: const Icon(Icons.add_business_rounded, size: 17),
-                              label: const Text('Add Property', maxLines: 1, overflow: TextOverflow.ellipsis),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: ElevatedButton.icon(
-                              onPressed: () => showAddRoomSheet(context, c),
-                              icon: const Icon(Icons.meeting_room_outlined, size: 17),
-                              label: const Text('Add Room', maxLines: 1, overflow: TextOverflow.ellipsis),
-                            ),
-                          ),
-                        ],
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: () => showAddPropertySheet(context, c),
+                          icon: const Icon(Icons.add_business_rounded, size: 18),
+                          label: const Text('Add New PG Property'),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 18),
-
-              // PG Brand, UPI & Public Storefront
-              _buildSectionHeader('PG BRAND, UPI & DOCUMENTS'),
-              Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppTheme.surfaceBorder),
-                ),
-                child: Column(
-                  children: [
-                    ListTile(
-                      leading: Icon(Icons.qr_code_2_rounded, color: primary),
-                      title: const Text('UPI QR, PG Brand & Rules', style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
-                      subtitle: Text(
-                        'UPI: ${c.org?.ownerUpiId.isNotEmpty == true ? c.org!.ownerUpiId : "Not set"} · QR ${c.org?.ownerUpiQrUrl.isNotEmpty == true ? "Uploaded ✓" : "Missing"}',
-                        style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
-                      ),
-                      trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary),
-                      onTap: () => _openBrandingAndQrSheet(context),
-                    ),
-                    const Divider(height: 1, color: AppTheme.surfaceBorder),
-                    ListTile(
-                      leading: Icon(Icons.public_rounded, color: primary),
-                      title: const Text('Public PG Storefront', style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
-                      subtitle: const Text('Preview & share vacant rooms on WhatsApp', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
-                      trailing: const Icon(Icons.north_east_rounded, size: 18, color: AppTheme.textSecondary),
-                      onTap: () => _openPublicPgPreview(context),
-                    ),
-                    const Divider(height: 1, color: AppTheme.surfaceBorder),
-                    ListTile(
-                      leading: Icon(Icons.upload_file_rounded, color: primary),
-                      title: const Text('Agreement & KYC Documents', style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
-                      subtitle: Text('${c.documents.length} documents saved', style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
-                      trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary),
-                      onTap: () => _openUploadDocumentSheet(context),
                     ),
                   ],
                 ),
@@ -293,10 +217,94 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
               const SizedBox(height: 18),
+
+              // One-Time Setup & Security collapsed cleanly so daily Manage stays uncluttered
+              Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppTheme.surfaceBorder),
+                ),
+                child: Theme(
+                  data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                  child: ExpansionTile(
+                    leading: const Icon(Icons.settings_outlined, color: AppTheme.textSecondary),
+                    title: const Text('One-Time Brand, Docs & Caretaker Mode',
+                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                    subtitle: const Text('UPI QR, brand rules, storefront, password & email',
+                        style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                    children: [
+                      const Divider(height: 1, color: AppTheme.surfaceBorder),
+                      SwitchListTile(
+                        secondary: Icon(Icons.engineering_rounded, color: primary),
+                        title: const Text('Caretaker Work Mode',
+                            style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
+                        subtitle: const Text('Operate one PG directly as caretaker',
+                            style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                        value: c.ownerGroundOpsMode,
+                        activeThumbColor: primary,
+                        onChanged: (val) => c.setOwnerGroundOps(val),
+                      ),
+                      const Divider(height: 1, color: AppTheme.surfaceBorder),
+                      ListTile(
+                        leading: Icon(Icons.qr_code_2_rounded, color: primary),
+                        title: const Text('UPI QR, PG Brand & Rules',
+                            style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
+                        subtitle: Text(
+                          'UPI: ${c.org?.ownerUpiId.isNotEmpty == true ? c.org!.ownerUpiId : "Not set"} · QR ${c.org?.ownerUpiQrUrl.isNotEmpty == true ? "Uploaded ✓" : "Missing"}',
+                          style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                        ),
+                        trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary),
+                        onTap: () => _openBrandingAndQrSheet(context),
+                      ),
+                      const Divider(height: 1, color: AppTheme.surfaceBorder),
+                      ListTile(
+                        leading: Icon(Icons.public_rounded, color: primary),
+                        title: const Text('Public PG Storefront',
+                            style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
+                        subtitle: const Text('Preview & share vacant rooms on WhatsApp',
+                            style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                        trailing: const Icon(Icons.north_east_rounded, size: 18, color: AppTheme.textSecondary),
+                        onTap: () => _openPublicPgPreview(context),
+                      ),
+                      const Divider(height: 1, color: AppTheme.surfaceBorder),
+                      ListTile(
+                        leading: Icon(Icons.upload_file_rounded, color: primary),
+                        title: const Text('Agreement & KYC Documents',
+                            style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
+                        subtitle: Text('${c.documents.length} documents saved',
+                            style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                        trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary),
+                        onTap: () => _openUploadDocumentSheet(context),
+                      ),
+                      const Divider(height: 1, color: AppTheme.surfaceBorder),
+                      ListTile(
+                        leading: const Icon(Icons.lock_outline_rounded, color: AppTheme.textSecondary),
+                        title: const Text('Change My Password / PIN',
+                            style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
+                        trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary),
+                        onTap: () => _showChangePasswordDialog(context),
+                      ),
+                      const Divider(height: 1, color: AppTheme.surfaceBorder),
+                      ListTile(
+                        leading: const Icon(Icons.email_outlined, color: AppTheme.textSecondary),
+                        title: const Text('Recovery Email (Setup)',
+                            style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
+                        subtitle: Text(
+                          c.userRecoveryEmail.isEmpty ? 'Not set' : c.userRecoveryEmail,
+                          style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                        ),
+                        trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary),
+                        onTap: () => _showRecoveryEmailDialog(context),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
             ],
 
-            // Security & Session
-            _buildSectionHeader('ACCOUNT & SECURITY'),
+            // Session card
             Container(
               decoration: BoxDecoration(
                 color: Colors.white,
@@ -305,24 +313,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               child: Column(
                 children: [
-                  ListTile(
-                    leading: const Icon(Icons.lock_outline_rounded, color: AppTheme.textSecondary),
-                    title: const Text('Change My Password / PIN', style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
-                    trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary),
-                    onTap: () => _showChangePasswordDialog(context),
-                  ),
-                  const Divider(height: 1, color: AppTheme.surfaceBorder),
-                  ListTile(
-                    leading: const Icon(Icons.email_outlined, color: AppTheme.textSecondary),
-                    title: const Text('Recovery Email', style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
-                    subtitle: Text(
-                      c.userRecoveryEmail.isEmpty ? 'Not set' : c.userRecoveryEmail,
-                      style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                  if (!isOwner) ...[
+                    ListTile(
+                      leading: const Icon(Icons.lock_outline_rounded, color: AppTheme.textSecondary),
+                      title: const Text('Change My Password / PIN',
+                          style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
+                      trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary),
+                      onTap: () => _showChangePasswordDialog(context),
                     ),
-                    trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary),
-                    onTap: () => _showRecoveryEmailDialog(context),
-                  ),
-                  const Divider(height: 1, color: AppTheme.surfaceBorder),
+                    const Divider(height: 1, color: AppTheme.surfaceBorder),
+                    ListTile(
+                      leading: const Icon(Icons.email_outlined, color: AppTheme.textSecondary),
+                      title: const Text('Recovery Email', style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
+                      subtitle: Text(
+                        c.userRecoveryEmail.isEmpty ? 'Not set' : c.userRecoveryEmail,
+                        style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                      ),
+                      trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary),
+                      onTap: () => _showRecoveryEmailDialog(context),
+                    ),
+                    const Divider(height: 1, color: AppTheme.surfaceBorder),
+                  ],
                   ListTile(
                     leading: const Icon(Icons.logout_rounded, color: AppTheme.danger),
                     title: const Text(

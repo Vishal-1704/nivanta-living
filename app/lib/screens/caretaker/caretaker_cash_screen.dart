@@ -26,7 +26,7 @@ class _CaretakerCashScreenState extends State<CaretakerCashScreen> {
   void _openAddCashModal(String entryType) {
     final c = widget.ctrl;
     if (c.properties.isEmpty) return;
-    String propId = c.assignedPropertyId ?? c.properties.first.id;
+    String propId = c.activeCarePropertyId ?? c.properties.first.id;
     String category = entryType == 'cash_collected' ? 'rent_cash' : 'plumbing';
     final amountCtrl = TextEditingController();
     final descCtrl = TextEditingController();
@@ -50,16 +50,16 @@ class _CaretakerCashScreenState extends State<CaretakerCashScreen> {
                     entryType == 'cash_collected' ? 'Record Cash Rent' : 'Record Petty Cash Expense',
                     style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
                   ),
-                  if (c.properties.length == 1)
+                  if (c.activeCarePropertyId != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
                       child: Text(
-                        'Property: ${c.properties.first.name}',
+                        'Property: ${c.propertyName(c.activeCarePropertyId)}',
                         style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
                       ),
                     ),
                   const SizedBox(height: 12),
-                  if (c.properties.length > 1) ...[
+                  if (c.activeCarePropertyId == null && c.properties.length > 1) ...[
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
@@ -244,7 +244,11 @@ class _CaretakerCashScreenState extends State<CaretakerCashScreen> {
   @override
   Widget build(BuildContext context) {
     final c = widget.ctrl;
-    final cashInHand = c.cashInHandForProperty(c.assignedPropertyId);
+    final activePropId = c.activeCarePropertyId;
+    final cashInHand = c.cashInHandForProperty(activePropId);
+    final entries = activePropId == null
+        ? c.cashEntries
+        : c.cashEntries.where((e) => e.propertyId == activePropId).toList();
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -276,14 +280,14 @@ class _CaretakerCashScreenState extends State<CaretakerCashScreen> {
           ],
         ),
         const SizedBox(height: 16),
-        if (c.cashEntries.isEmpty)
+        if (entries.isEmpty)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 32),
             child: Center(
               child: Text('No cash or expense entries yet.', style: TextStyle(color: AppTheme.textSecondary)),
             ),
           ),
-        ...c.cashEntries.map((e) {
+        ...entries.map((e) {
           final isExpense = e.entryType == 'expense';
           final isHandover = e.entryType == 'handover';
           final label = isHandover ? 'HANDOVER' : (isExpense ? 'EXPENSE' : 'CASH RENT');

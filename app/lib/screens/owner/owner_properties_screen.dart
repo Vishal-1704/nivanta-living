@@ -22,6 +22,14 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
   String _searchQuery = '';
   bool _compactMatrix = true;
 
+  String _floorLabel(int fl) {
+    if (fl == 0) return 'Ground';
+    if (fl == 1) return '1st Floor';
+    if (fl == 2) return '2nd Floor';
+    if (fl == 3) return '3rd Floor';
+    return '${fl}th Floor';
+  }
+
   void _openFilterSheet(BuildContext context) {
     final c = widget.ctrl;
     String? tempProp = _selectedPropertyId;
@@ -737,98 +745,6 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
     );
   }
 
-  void _openAddLeadSheet() {
-    final c = widget.ctrl;
-    if (c.properties.isEmpty) return;
-    String propId = _selectedPropertyId ?? c.properties.first.id;
-    final nameCtrl = TextEditingController();
-    final phoneCtrl = TextEditingController();
-    final tokenCtrl = TextEditingController(text: '0');
-    final notesCtrl = TextEditingController();
-    String stage = 'visit_scheduled';
-    String? heldBedId;
-    final vacantBeds = c.beds.where((b) => b.status == 'vacant').toList();
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setS) => Padding(
-          padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(c.t('add_lead'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-                const SizedBox(height: 12),
-                TextField(controller: nameCtrl, decoration: InputDecoration(labelText: c.t('full_name'))),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: phoneCtrl,
-                  keyboardType: TextInputType.phone,
-                  decoration: InputDecoration(labelText: c.t('phone_10')),
-                ),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  initialValue: stage,
-                  isExpanded: true,
-                  items: const [
-                    DropdownMenuItem(value: 'enquiry', child: Text('New Enquiry')),
-                    DropdownMenuItem(value: 'visit_scheduled', child: Text('Visit Scheduled')),
-                    DropdownMenuItem(value: 'token_hold', child: Text('Token Paid · Hold Bed')),
-                  ],
-                  onChanged: (v) => setS(() => stage = v!),
-                  decoration: const InputDecoration(labelText: 'Lead Stage'),
-                ),
-                const SizedBox(height: 8),
-                if (vacantBeds.isNotEmpty)
-                  DropdownButtonFormField<String?>(
-                    initialValue: heldBedId,
-                    isExpanded: true,
-                    items: [
-                      const DropdownMenuItem(value: null, child: Text('No Bed Held Yet')),
-                      ...vacantBeds.map((b) => DropdownMenuItem(value: b.id, child: Text(c.bedLabelById(b.id), overflow: TextOverflow.ellipsis))),
-                    ],
-                    onChanged: (v) => setS(() => heldBedId = v),
-                    decoration: const InputDecoration(labelText: 'Hold Vacant Bed (Optional)'),
-                  ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: tokenCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Token Received (₹)'),
-                ),
-                const SizedBox(height: 8),
-                TextField(controller: notesCtrl, decoration: const InputDecoration(labelText: 'Visit Date / Preferences')),
-                const SizedBox(height: 16),
-                ElevatedButton(
-                  onPressed: () async {
-                    if (nameCtrl.text.trim().isEmpty) return;
-                    Navigator.pop(ctx);
-                    await c.addLead(
-                      propertyId: propId,
-                      name: nameCtrl.text,
-                      phone: phoneCtrl.text,
-                      source: 'Direct / WhatsApp',
-                      stage: stage,
-                      heldBedId: heldBedId,
-                      tokenAmount: double.tryParse(tokenCtrl.text) ?? 0,
-                      notes: notesCtrl.text,
-                    );
-                  },
-                  child: Text('${c.t('add_lead')} →'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final c = widget.ctrl;
@@ -964,21 +880,10 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                               ),
                               const SizedBox(width: 6),
                               ...floors.map((fl) {
-                                final flRooms = propRooms.where((r) => r.floorNo == fl).toList();
-                                final flRoomIds = flRooms.map((r) => r.id).toSet();
-                                final flFree = c.beds
-                                    .where((b) =>
-                                        flRoomIds.contains(b.roomId) &&
-                                        c.activeTenancyForBed(b.id) == null &&
-                                        b.status != 'occupied')
-                                    .length;
                                 return Padding(
                                   padding: const EdgeInsets.only(right: 6),
                                   child: ChoiceChip(
-                                    label: Text(
-                                      flFree > 0 ? 'Fl $fl · $flFree free' : 'Fl $fl · Full',
-                                      style: const TextStyle(fontSize: 12),
-                                    ),
+                                    label: Text(_floorLabel(fl), style: const TextStyle(fontSize: 12)),
                                     selected: _selectedFloor == fl,
                                     onSelected: (_) => setState(() => _selectedFloor = fl),
                                   ),
@@ -1068,7 +973,7 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                                               children: [
                                                 Expanded(
                                                   child: Text(
-                                                    '${c.propertyName(first.propertyId)} · Floor ${first.floorNo}',
+                                                    '${c.propertyName(first.propertyId)} · ${_floorLabel(first.floorNo)}',
                                                     overflow: TextOverflow.ellipsis,
                                                     style: const TextStyle(
                                                       fontSize: 12.5,
@@ -1077,13 +982,9 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                                                     ),
                                                   ),
                                                 ),
-                                                Text(
-                                                  '${secRooms.length} rms · $secFree/${secBeds.length} free',
-                                                  style: TextStyle(
-                                                    fontSize: 11.5,
-                                                    fontWeight: FontWeight.w600,
-                                                    color: secFree > 0 ? primary : AppTheme.success,
-                                                  ),
+                                                StatusPill(
+                                                  text: secFree > 0 ? '$secFree Free / ${secBeds.length}' : 'Full',
+                                                  color: secFree > 0 ? primary : AppTheme.success,
                                                 ),
                                               ],
                                             ),
@@ -1287,15 +1188,29 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                     ],
                   ),
 
-                // TAB 2: LEADS & BED HOLDS
+                // TAB 2: LEADS & BED HOLDS (Oversight pipeline; Caretakers log walk-in enquiries)
                 Column(
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                      child: ElevatedButton.icon(
-                        onPressed: _openAddLeadSheet,
-                        icon: const Icon(Icons.person_add_alt_1_rounded),
-                        label: const Text('Add Enquiry / Lead'),
+                    Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppTheme.surfaceBorder),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(Icons.info_outline_rounded, size: 17, color: AppTheme.textSecondary),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Walk-in enquiries & bed holds are logged by your Caretaker in Operations -> Enquiries.',
+                              style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     Expanded(
@@ -1318,13 +1233,35 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                                         '${c.propertyName(l.propertyId)} · ${l.stage.toUpperCase()}${l.tokenAmount > 0 ? ' · Token ${inrFormat.format(l.tokenAmount)}' : ''}${l.heldBedId != null ? ' · Held ${c.bedLabelById(l.heldBedId)}' : ''}',
                                         style: const TextStyle(fontSize: 12),
                                       ),
-                                      trailing: PopupMenuButton<String>(
-                                        onSelected: (st) => c.updateLeadStage(l.id, st),
-                                        itemBuilder: (_) => const [
-                                          PopupMenuItem(value: 'visit_scheduled', child: Text('Mark Visit Scheduled')),
-                                          PopupMenuItem(value: 'token_hold', child: Text('Mark Token Hold')),
-                                          PopupMenuItem(value: 'converted', child: Text('Mark Converted ✓')),
-                                          PopupMenuItem(value: 'lost', child: Text('Mark Lost')),
+                                      trailing: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          if (l.phone.isNotEmpty)
+                                            IconButton(
+                                              tooltip: 'WhatsApp Enquiry',
+                                              icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18, color: AppTheme.success),
+                                              onPressed: () => c.shareOnWhatsApp(
+                                                phone: l.phone,
+                                                message: 'Hi ${l.name}, following up on your PG visit at ${c.propertyName(l.propertyId)} (${c.brand.appName}).',
+                                              ),
+                                            ),
+                                          PopupMenuButton<String>(
+                                            onSelected: (st) async {
+                                              try {
+                                                await c.updateLeadStage(l.id, st);
+                                              } catch (e) {
+                                                if (context.mounted) {
+                                                  showSnack(context, e.toString().replaceFirst('Exception: ', ''), isError: true);
+                                                }
+                                              }
+                                            },
+                                            itemBuilder: (_) => const [
+                                              PopupMenuItem(value: 'visit_scheduled', child: Text('Mark Visit Scheduled')),
+                                              PopupMenuItem(value: 'token_hold', child: Text('Mark Token Hold')),
+                                              PopupMenuItem(value: 'converted', child: Text('Mark Converted ✓')),
+                                              PopupMenuItem(value: 'lost', child: Text('Mark Lost')),
+                                            ],
+                                          ),
                                         ],
                                       ),
                                     ),

@@ -36,12 +36,18 @@ class _CaretakerMetersScreenState extends State<CaretakerMetersScreen> {
   @override
   Widget build(BuildContext context) {
     final c = widget.ctrl;
-    if (c.rooms.isEmpty) {
-      return const Center(child: Text('No rooms configured yet.'));
+    final activePropId = c.activeCarePropertyId;
+    final scopedRooms = activePropId == null
+        ? c.rooms
+        : c.rooms.where((r) => r.propertyId == activePropId).toList();
+    if (scopedRooms.isEmpty) {
+      return const Center(child: Text('No rooms configured for this PG yet.'));
     }
 
-    _roomId ??= c.rooms.first.id;
-    final room = c.rooms.firstWhere((r) => r.id == _roomId, orElse: () => c.rooms.first);
+    if (_roomId == null || !scopedRooms.any((r) => r.id == _roomId)) {
+      _roomId = scopedRooms.first.id;
+    }
+    final room = scopedRooms.firstWhere((r) => r.id == _roomId, orElse: () => scopedRooms.first);
     final prop = c.properties.firstWhere((p) => p.id == room.propertyId, orElse: () => c.properties.first);
     final occCount = c.activeTenanciesForRoom(room.id).length;
 
@@ -74,7 +80,7 @@ class _CaretakerMetersScreenState extends State<CaretakerMetersScreen> {
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
-            children: c.rooms.map((r) {
+            children: scopedRooms.map((r) {
               final done = submittedRoomIds.contains(r.id);
               final selected = r.id == room.id;
               return Padding(
@@ -108,7 +114,7 @@ class _CaretakerMetersScreenState extends State<CaretakerMetersScreen> {
                 DropdownButtonFormField<String>(
                   initialValue: room.id,
                   isExpanded: true,
-                  items: c.rooms
+                  items: scopedRooms
                       .map((r) => DropdownMenuItem(
                             value: r.id,
                             child: Text(

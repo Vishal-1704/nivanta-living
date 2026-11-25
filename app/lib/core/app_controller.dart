@@ -1,5 +1,7 @@
-import 'dart:typed_data';
-import 'package:flutter/material.dart';
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -10,6 +12,13 @@ import 'brand_config.dart';
 import 'l10n.dart';
 import 'models.dart';
 
+class OfflineQueuedException implements Exception {
+  final String message;
+  const OfflineQueuedException([this.message = 'Saved offline — will sync automatically once internet returns.']);
+  @override
+  String toString() => message;
+}
+
 class AppController extends ChangeNotifier {
   AppController(this._baseBrand) : brand = _baseBrand;
 
@@ -19,7 +28,15 @@ class AppController extends ChangeNotifier {
   AppLang lang = AppLang.en;
   bool loading = false;
   bool busy = false;
+  bool isOnline = true;
+  bool hasLoadedWorkspaceOnce = false;
+  bool syncingOutbox = false;
   String? errorMessage;
+
+  static const _outboxPrefKey = 'nivanta_offline_outbox_v1';
+  List<Map<String, dynamic>> _outbox = [];
+  int get pendingOutboxCount => _outbox.length;
+  Timer? _heartbeatTimer;
 
   // Session & role
   User? currentUser;
@@ -28,6 +45,7 @@ class AppController extends ChangeNotifier {
   String userRecoveryEmail = '';
   String role = ''; // 'owner', 'caretaker', 'tenant'
   String? assignedPropertyId;
+  String? ownerSelectedCarePropertyId;
   bool needsOrgSetup = false;
   bool caretakerUnassigned = false;
   bool ownerGroundOpsMode = false;
@@ -62,17 +80,211 @@ class AppController extends ChangeNotifier {
     final savedLang = prefs.getString('nivanta_lang');
     if (savedLang == 'hi') lang = AppLang.hi;
 
+    final rawOutbox = prefs.getString(_outboxPrefKey);
+    if (rawOutbox != null && rawOutbox.isNotEmpty) {
+      try {
+        _outbox = (jsonDecode(rawOutbox) as List).cast<Map<String, dynamic>>();
+      } catch (_) {
+        _outbox = [];
+      }
+    }
+
     if (!brand.isSupabaseConfigured) {
       notifyListeners();
       return;
     }
 
+    _startHeartbeat();
+    await pingServer();
+
     currentUser = _sb.auth.currentUser;
     if (currentUser != null) {
       await loadWorkspace();
+      if (isOnline && _outbox.isNotEmpty) {
+        await flushOutbox();
+      }
     } else {
       notifyListeners();
     }
+  }
+
+  @override
+  void dispose() {
+    _heartbeatTimer?.cancel();
+    super.dispose();
+  }
+
+  void _startHeartbeat() {
+    _heartbeatTimer?.cancel();
+    _heartbeatTimer = Timer.periodic(const Duration(seconds: 20), (_) async {
+      final wasOffline = !isOnline;
+      final ok = await pingServer();
+      if (ok && (wasOffline || _outbox.isNotEmpty) && currentUser != null) {
+        await flushOutbox();
+        if (wasOffline) {
+          await loadWorkspace(quiet: true);
+        }
+      }
+    });
+  }
+
+  Future<void> onAppResumed() async {
+    if (!brand.isSupabaseConfigured) return;
+    final ok = await pingServer();
+    if (ok && currentUser != null) {
+      await flushOutbox();
+      await loadWorkspace(quiet: true);
+    }
+  }
+
+  Future<bool> pingServer() async {
+    if (!brand.isSupabaseConfigured) {
+      isOnline = true;
+      return true;
+    }
+    if (kIsWeb) {
+      isOnline = true;
+      return true;
+    }
+    try {
+      final host = Uri.parse(brand.supabaseUrl).host;
+      final res = await InternetAddress.lookup(host).timeout(const Duration(seconds: 4));
+      final reachable = res.isNotEmpty && res.first.rawAddress.isNotEmpty;
+      if (isOnline != reachable) {
+        isOnline = reachable;
+        notifyListeners();
+      }
+      return reachable;
+    } catch (_) {
+      if (isOnline) {
+        isOnline = false;
+        notifyListeners();
+      }
+      return false;
+    }
+  }
+
+  bool _isNetworkError(Object e) {
+    final s = e.toString().toLowerCase();
+    return e is SocketException ||
+        e is TimeoutException ||
+        s.contains('socketexception') ||
+        s.contains('failed host lookup') ||
+        s.contains('clientexception') ||
+        s.contains('connection refused') ||
+        s.contains('network is unreachable') ||
+        s.contains('timed out');
+  }
+
+  Future<void> _saveOutbox() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_outboxPrefKey, jsonEncode(_outbox));
+  }
+
+  Future<void> _enqueueOutbox(String type, Map<String, dynamic> payload) async {
+    _outbox.add({
+      'id': DateTime.now().microsecondsSinceEpoch.toString(),
+      'type': type,
+      'payload': payload,
+      'createdAt': DateTime.now().toIso8601String(),
+    });
+    isOnline = false;
+    await _saveOutbox();
+    notifyListeners();
+  }
+
+  Future<void> flushOutbox() async {
+    if (syncingOutbox || _outbox.isEmpty || currentUser == null || !brand.isSupabaseConfigured) return;
+    syncingOutbox = true;
+    notifyListeners();
+    try {
+      final remaining = <Map<String, dynamic>>[];
+      bool hitNetErr = false;
+      for (final item in _outbox) {
+        if (hitNetErr) {
+          remaining.add(item);
+          continue;
+        }
+        final type = item['type'] as String? ?? '';
+        final p = (item['payload'] as Map).cast<String, dynamic>();
+        try {
+          switch (type) {
+            case 'complaint_status':
+              await _sb.from('complaints').update({
+                'status': p['status'],
+                'updated_at': DateTime.now().toIso8601String(),
+              }).eq('id', p['complaintId']);
+              break;
+            case 'visitor_status':
+              await _sb.from('visitors').update({'status': p['status']}).eq('id', p['visitorId']);
+              break;
+            case 'add_visitor':
+              await _sb.from('visitors').insert(p);
+              break;
+            case 'add_notice':
+              await _sb.from('notices').insert(p);
+              break;
+            case 'lead_stage':
+              await _sb.from('leads').update({'stage': p['stage']}).eq('id', p['leadId']);
+              break;
+            case 'add_lead':
+              await _sb.from('leads').insert(p);
+              break;
+            case 'cash_entry':
+              String url = '';
+              final b64 = p['receiptBase64'] as String?;
+              if (b64 != null && b64.isNotEmpty) {
+                url = await uploadEvidenceBytes('receipts', base64Decode(b64), 'jpg');
+              }
+              await _sb.from('cash_ledger').insert({
+                'org_id': p['org_id'],
+                'property_id': p['property_id'],
+                'caretaker_user_id': p['caretaker_user_id'],
+                'entry_type': p['entry_type'],
+                'category': p['category'],
+                'amount': p['amount'],
+                'description': p['description'],
+                'tenancy_id': p['tenancy_id'],
+                'receipt_url': url,
+                'handover_status': p['handover_status'],
+              });
+              break;
+          }
+          isOnline = true;
+        } catch (e) {
+          if (_isNetworkError(e)) {
+            hitNetErr = true;
+            isOnline = false;
+            remaining.add(item);
+          }
+          // Non-network server validation errors drop bad queued item cleanly
+        }
+      }
+      _outbox = remaining;
+      await _saveOutbox();
+      if (_outbox.isEmpty && isOnline) {
+        await loadWorkspace(quiet: true);
+      }
+    } finally {
+      syncingOutbox = false;
+      notifyListeners();
+    }
+  }
+
+  String? get activeCarePropertyId {
+    if (role == 'caretaker') return assignedPropertyId ?? (properties.isNotEmpty ? properties.first.id : null);
+    if (ownerGroundOpsMode) {
+      if (ownerSelectedCarePropertyId != null && properties.any((p) => p.id == ownerSelectedCarePropertyId)) {
+        return ownerSelectedCarePropertyId;
+      }
+      return properties.isNotEmpty ? properties.first.id : null;
+    }
+    return null;
+  }
+
+  void setOwnerCareProperty(String propId) {
+    ownerSelectedCarePropertyId = propId;
+    notifyListeners();
   }
 
   Future<void> toggleLanguage() async {
@@ -89,8 +301,13 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  void setOwnerGroundOps(bool enabled) {
+  void setOwnerGroundOps(bool enabled, {String? propertyId}) {
     ownerGroundOpsMode = enabled;
+    if (propertyId != null) {
+      ownerSelectedCarePropertyId = propertyId;
+    } else if (enabled && ownerSelectedCarePropertyId == null && properties.isNotEmpty) {
+      ownerSelectedCarePropertyId = properties.first.id;
+    }
     notifyListeners();
   }
 
@@ -186,6 +403,8 @@ class AppController extends ChangeNotifier {
     org = null;
     role = '';
     assignedPropertyId = null;
+    ownerSelectedCarePropertyId = null;
+    hasLoadedWorkspaceOnce = false;
     needsOrgSetup = false;
     caretakerUnassigned = false;
     ownerGroundOpsMode = false;
@@ -375,7 +594,10 @@ class AppController extends ChangeNotifier {
           );
         }).toList();
       }
+      isOnline = true;
+      hasLoadedWorkspaceOnce = true;
     } catch (e) {
+      if (_isNetworkError(e)) isOnline = false;
       errorMessage = e.toString();
     } finally {
       loading = false;
@@ -610,7 +832,7 @@ class AppController extends ChangeNotifier {
     String notes = '',
   }) async {
     await _runGuarded(() async {
-      await _sb.from('leads').insert({
+      final payload = {
         'org_id': org!.id,
         'property_id': propertyId,
         'held_bed_id': heldBedId,
@@ -621,15 +843,72 @@ class AppController extends ChangeNotifier {
         'token_amount': tokenAmount,
         'notes': notes.trim(),
         'created_by': currentUser!.id,
-      });
-      await loadWorkspace();
+      };
+      try {
+        await _sb.from('leads').insert(payload);
+        isOnline = true;
+        await loadWorkspace(quiet: true);
+      } catch (e) {
+        if (_isNetworkError(e)) {
+          await _enqueueOutbox('add_lead', payload);
+          leads = [
+            PgLead(
+              id: 'local-${DateTime.now().millisecondsSinceEpoch}',
+              orgId: org!.id,
+              propertyId: propertyId,
+              heldBedId: heldBedId,
+              name: name.trim(),
+              phone: _normalizePhone(phone),
+              source: source,
+              stage: stage,
+              tokenAmount: tokenAmount,
+              notes: '${notes.trim()} (Pending Sync)',
+              createdAt: DateTime.now(),
+            ),
+            ...leads,
+          ];
+          notifyListeners();
+          throw const OfflineQueuedException('Enquiry saved offline — will sync automatically.');
+        }
+        rethrow;
+      }
     });
   }
 
   Future<void> updateLeadStage(String leadId, String stage) async {
     await _runGuarded(() async {
-      await _sb.from('leads').update({'stage': stage}).eq('id', leadId);
-      await loadWorkspace();
+      final prevLeads = leads;
+      leads = leads
+          .map((l) => l.id == leadId
+              ? PgLead(
+                  id: l.id,
+                  orgId: l.orgId,
+                  propertyId: l.propertyId,
+                  heldBedId: l.heldBedId,
+                  name: l.name,
+                  phone: l.phone,
+                  source: l.source,
+                  stage: stage,
+                  tokenAmount: l.tokenAmount,
+                  notes: l.notes,
+                  createdAt: l.createdAt,
+                )
+              : l)
+          .toList();
+      notifyListeners();
+      try {
+        await _sb.from('leads').update({'stage': stage}).eq('id', leadId);
+        isOnline = true;
+        await loadWorkspace(quiet: true);
+      } catch (e) {
+        if (_isNetworkError(e)) {
+          await _enqueueOutbox('lead_stage', {'leadId': leadId, 'stage': stage});
+          throw const OfflineQueuedException('Lead stage saved offline — will sync automatically.');
+        }
+        leads = prevLeads;
+        notifyListeners();
+        rethrow;
+      }
     });
   }
 
@@ -860,7 +1139,7 @@ class AppController extends ChangeNotifier {
 
   Future<void> publishMeterReading(String readingId) async {
     await _runGuarded(() async {
-      // Optimistic local UI update so taps respond immediately
+      final prevReadings = meterReadings;
       meterReadings = meterReadings
           .map((m) => m.id == readingId
               ? PgMeterReading(
@@ -886,9 +1165,13 @@ class AppController extends ChangeNotifier {
       notifyListeners();
       try {
         await _sb.rpc('publish_meter_reading', params: {'p_reading_id': readingId});
+        isOnline = true;
         await loadWorkspace(quiet: true);
       } catch (e) {
-        await loadWorkspace(quiet: true);
+        // Strict snapshot rollback so offline/failed approvals never leave fake UI state
+        meterReadings = prevReadings;
+        if (_isNetworkError(e)) isOnline = false;
+        notifyListeners();
         rethrow;
       }
     });
@@ -926,6 +1209,7 @@ class AppController extends ChangeNotifier {
 
   Future<void> verifyPayment(String paymentId, bool approve) async {
     await _runGuarded(() async {
+      final prevPays = payments;
       payments = payments
           .map((p) => p.id == paymentId
               ? PgPayment(
@@ -947,9 +1231,12 @@ class AppController extends ChangeNotifier {
       notifyListeners();
       try {
         await _sb.rpc('verify_payment', params: {'p_payment_id': paymentId, 'p_approve': approve});
+        isOnline = true;
         await loadWorkspace(quiet: true);
       } catch (e) {
-        await loadWorkspace(quiet: true);
+        payments = prevPays;
+        if (_isNetworkError(e)) isOnline = false;
+        notifyListeners();
         rethrow;
       }
     });
@@ -965,23 +1252,59 @@ class AppController extends ChangeNotifier {
     Uint8List? receiptBytes,
   }) async {
     await _runGuarded(() async {
-      String url = '';
-      if (receiptBytes != null) {
-        url = await uploadEvidenceBytes('receipts', receiptBytes, 'jpg');
+      try {
+        String url = '';
+        if (receiptBytes != null) {
+          url = await uploadEvidenceBytes('receipts', receiptBytes, 'jpg');
+        }
+        await _sb.from('cash_ledger').insert({
+          'org_id': org!.id,
+          'property_id': propertyId,
+          'caretaker_user_id': currentUser!.id,
+          'entry_type': entryType,
+          'category': category,
+          'amount': amount,
+          'description': description.trim(),
+          'tenancy_id': tenancyId,
+          'receipt_url': url,
+          'handover_status': entryType == 'handover' ? 'received' : 'open',
+        });
+        isOnline = true;
+        await loadWorkspace(quiet: true);
+      } catch (e) {
+        if (_isNetworkError(e) && org != null && currentUser != null) {
+          await _enqueueOutbox('cash_entry', {
+            'org_id': org!.id,
+            'property_id': propertyId,
+            'caretaker_user_id': currentUser!.id,
+            'entry_type': entryType,
+            'category': category,
+            'amount': amount,
+            'description': description.trim(),
+            'tenancy_id': tenancyId,
+            'receiptBase64': (receiptBytes != null && receiptBytes.length <= 160000) ? base64Encode(receiptBytes) : '',
+            'handover_status': entryType == 'handover' ? 'received' : 'open',
+          });
+          cashEntries = [
+            PgCashEntry(
+              id: 'local-${DateTime.now().millisecondsSinceEpoch}',
+              orgId: org!.id,
+              propertyId: propertyId,
+              entryType: entryType,
+              category: category,
+              amount: amount,
+              description: '${description.trim()} (Pending Sync)',
+              receiptUrl: '',
+              handoverStatus: entryType == 'handover' ? 'received' : 'open',
+              createdAt: DateTime.now(),
+            ),
+            ...cashEntries,
+          ];
+          notifyListeners();
+          throw const OfflineQueuedException('Saved offline — cash entry will sync automatically when internet returns.');
+        }
+        rethrow;
       }
-      await _sb.from('cash_ledger').insert({
-        'org_id': org!.id,
-        'property_id': propertyId,
-        'caretaker_user_id': currentUser!.id,
-        'entry_type': entryType,
-        'category': category,
-        'amount': amount,
-        'description': description.trim(),
-        'tenancy_id': tenancyId,
-        'receipt_url': url,
-        'handover_status': entryType == 'handover' ? 'received' : 'open',
-      });
-      await loadWorkspace();
     });
   }
 
@@ -1034,6 +1357,7 @@ class AppController extends ChangeNotifier {
 
   Future<void> updateComplaintStatus(String complaintId, String status) async {
     await _runGuarded(() async {
+      final prevComplaints = complaints;
       complaints = complaints
           .map((k) => k.id == complaintId
               ? PgComplaint(
@@ -1057,9 +1381,15 @@ class AppController extends ChangeNotifier {
           'status': status,
           'updated_at': DateTime.now().toIso8601String(),
         }).eq('id', complaintId);
+        isOnline = true;
         await loadWorkspace(quiet: true);
       } catch (e) {
-        await loadWorkspace(quiet: true);
+        if (_isNetworkError(e)) {
+          await _enqueueOutbox('complaint_status', {'complaintId': complaintId, 'status': status});
+          throw const OfflineQueuedException('Updated locally (offline) — will sync automatically.');
+        }
+        complaints = prevComplaints;
+        notifyListeners();
         rethrow;
       }
     });
@@ -1073,7 +1403,7 @@ class AppController extends ChangeNotifier {
     required String purpose,
   }) async {
     await _runGuarded(() async {
-      await _sb.from('visitors').insert({
+      final payload = {
         'org_id': org!.id,
         'property_id': propertyId,
         'room_id': roomId,
@@ -1083,13 +1413,38 @@ class AppController extends ChangeNotifier {
         'purpose': purpose.trim(),
         'status': 'expected',
         'created_by': currentUser!.id,
-      });
-      await loadWorkspace();
+      };
+      try {
+        await _sb.from('visitors').insert(payload);
+        isOnline = true;
+        await loadWorkspace(quiet: true);
+      } catch (e) {
+        if (_isNetworkError(e)) {
+          await _enqueueOutbox('add_visitor', payload);
+          visitors = [
+            PgVisitor(
+              id: 'local-${DateTime.now().millisecondsSinceEpoch}',
+              orgId: org!.id,
+              propertyId: propertyId,
+              visitorName: name.trim(),
+              visitorPhone: phone.trim(),
+              purpose: '${purpose.trim()} (Pending Sync)',
+              status: 'expected',
+              expectedAt: DateTime.now(),
+            ),
+            ...visitors,
+          ];
+          notifyListeners();
+          throw const OfflineQueuedException('Visitor saved offline — will sync automatically.');
+        }
+        rethrow;
+      }
     });
   }
 
   Future<void> updateVisitorStatus(String visitorId, String status) async {
     await _runGuarded(() async {
+      final prevVisitors = visitors;
       visitors = visitors
           .map((v) => v.id == visitorId
               ? PgVisitor(
@@ -1107,9 +1462,15 @@ class AppController extends ChangeNotifier {
       notifyListeners();
       try {
         await _sb.from('visitors').update({'status': status}).eq('id', visitorId);
+        isOnline = true;
         await loadWorkspace(quiet: true);
       } catch (e) {
-        await loadWorkspace(quiet: true);
+        if (_isNetworkError(e)) {
+          await _enqueueOutbox('visitor_status', {'visitorId': visitorId, 'status': status});
+          throw const OfflineQueuedException('Visitor status saved offline — will sync automatically.');
+        }
+        visitors = prevVisitors;
+        notifyListeners();
         rethrow;
       }
     });
@@ -1117,14 +1478,34 @@ class AppController extends ChangeNotifier {
 
   Future<void> addNotice({required String title, required String body, String? propertyId}) async {
     await _runGuarded(() async {
-      await _sb.from('notices').insert({
+      final payload = {
         'org_id': org!.id,
         'property_id': propertyId,
         'title': title.trim(),
         'body': body.trim(),
         'created_by': currentUser!.id,
-      });
-      await loadWorkspace();
+      };
+      try {
+        await _sb.from('notices').insert(payload);
+        isOnline = true;
+        await loadWorkspace(quiet: true);
+      } catch (e) {
+        if (_isNetworkError(e)) {
+          await _enqueueOutbox('add_notice', payload);
+          notices = [
+            PgNotice(
+              id: 'local-${DateTime.now().millisecondsSinceEpoch}',
+              title: title.trim(),
+              body: '${body.trim()} (Pending Sync)',
+              createdAt: DateTime.now(),
+            ),
+            ...notices,
+          ];
+          notifyListeners();
+          throw const OfflineQueuedException('Notice saved offline — will sync automatically.');
+        }
+        rethrow;
+      }
     });
   }
 

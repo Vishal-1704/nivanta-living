@@ -10,41 +10,80 @@ class OwnerApprovalsScreen extends StatelessWidget {
   const OwnerApprovalsScreen({super.key, required this.ctrl});
 
   void _openFinalizeSettlementDialog(BuildContext context, String settlementId, String tenantName, double netRefund) {
-    final utrCtrl = TextEditingController();
-    showDialog(
+    final noteCtrl = TextEditingController();
+    String refundMode = 'UPI / GPay';
+    showModalBottomSheet(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Confirm Refund · $tenantName', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Net refund payable: ${inrFormat.format(netRefund)}',
-              style: const TextStyle(fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Confirm Refund · $tenantName', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 6),
+                Text(
+                  'Net refund payable: ${inrFormat.format(netRefund)}',
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppTheme.success),
+                ),
+                const SizedBox(height: 12),
+                const Text('How did you refund the deposit?',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppTheme.textSecondary)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: ['UPI / GPay', 'Cash', 'Bank Transfer']
+                      .map((m) => ChoiceChip(
+                            label: Text(m, style: const TextStyle(fontSize: 12.5)),
+                            selected: refundMode == m,
+                            onSelected: (_) => setS(() => refundMode = m),
+                          ))
+                      .toList(),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: noteCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Reference / Note (Optional)',
+                    hintText: 'e.g. Paid via GPay or Cash handed over',
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 2,
+                      child: ElevatedButton(
+                        onPressed: () async {
+                          final note = noteCtrl.text.trim();
+                          final ref = note.isEmpty ? refundMode : '$refundMode · $note';
+                          Navigator.pop(ctx);
+                          try {
+                            await ctrl.finalizeDepositSettlement(settlementId, refundUtr: ref);
+                            if (context.mounted) showSnack(context, 'Deposit settled & bed marked Vacant!');
+                          } catch (e) {
+                            if (context.mounted) showSnack(context, e.toString().replaceFirst('Exception: ', ''), isError: true);
+                          }
+                        },
+                        child: const Text('Release & Free Bed'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: utrCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Refund UTR / Cash Note',
-                hintText: 'e.g. UPI-430912345678 or Cash Paid',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: () async {
-              final ref = utrCtrl.text.trim().isEmpty ? 'SETTLED-BY-OWNER' : utrCtrl.text.trim();
-              Navigator.pop(ctx);
-              await ctrl.finalizeDepositSettlement(settlementId, refundUtr: ref);
-              if (context.mounted) showSnack(context, 'Deposit settled & bed marked Vacant!');
-            },
-            child: const Text('Release & Free Bed'),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -145,7 +184,11 @@ class OwnerApprovalsScreen extends StatelessWidget {
                     child: OutlinedButton(
                       onPressed: () async {
                         Navigator.pop(ctx);
-                        await ctrl.verifyPayment(p.id, false);
+                        try {
+                          await ctrl.verifyPayment(p.id, false);
+                        } catch (e) {
+                          if (context.mounted) showSnack(context, e.toString().replaceFirst('Exception: ', ''), isError: true);
+                        }
                       },
                       child: const Text('Flag Issue', style: TextStyle(color: AppTheme.danger)),
                     ),
@@ -156,8 +199,12 @@ class OwnerApprovalsScreen extends StatelessWidget {
                     child: FilledButton.icon(
                       onPressed: () async {
                         Navigator.pop(ctx);
-                        await ctrl.verifyPayment(p.id, true);
-                        if (context.mounted) showSnack(context, 'Payment verified & receipt generated!');
+                        try {
+                          await ctrl.verifyPayment(p.id, true);
+                          if (context.mounted) showSnack(context, 'Payment verified & receipt generated!');
+                        } catch (e) {
+                          if (context.mounted) showSnack(context, e.toString().replaceFirst('Exception: ', ''), isError: true);
+                        }
                       },
                       icon: const Icon(Icons.check_rounded, size: 17),
                       label: const Text('Confirm Payment'),
@@ -224,8 +271,12 @@ class OwnerApprovalsScreen extends StatelessWidget {
               FilledButton(
                 onPressed: () async {
                   Navigator.pop(ctx);
-                  await ctrl.publishMeterReading(m.id);
-                  if (context.mounted) showSnack(context, 'Electricity bill published!');
+                  try {
+                    await ctrl.publishMeterReading(m.id);
+                    if (context.mounted) showSnack(context, 'Electricity bill published!');
+                  } catch (e) {
+                    if (context.mounted) showSnack(context, e.toString().replaceFirst('Exception: ', ''), isError: true);
+                  }
                 },
                 child: const Text('Approve & Add to Tenant Bills'),
               ),
@@ -371,7 +422,7 @@ class OwnerApprovalsScreen extends StatelessWidget {
             tabs: [
               _badgedTab('UPI', pendingPays.length),
               _badgedTab('Meters', pendingMeters.length),
-              _badgedTab('Cash & Exits', cashAndExitsCount),
+              _badgedTab('Handover', cashAndExitsCount),
             ],
           ),
           Expanded(
@@ -436,15 +487,29 @@ class OwnerApprovalsScreen extends StatelessWidget {
                                             ),
                                           const Spacer(),
                                           TextButton(
-                                            onPressed: () => ctrl.verifyPayment(p.id, false),
+                                            onPressed: () async {
+                                              try {
+                                                await ctrl.verifyPayment(p.id, false);
+                                              } catch (e) {
+                                                if (context.mounted) {
+                                                  showSnack(context, e.toString().replaceFirst('Exception: ', ''), isError: true);
+                                                }
+                                              }
+                                            },
                                             child: const Text('Flag Issue', style: TextStyle(color: AppTheme.danger)),
                                           ),
                                           const SizedBox(width: 8),
                                           FilledButton.icon(
                                             onPressed: () async {
-                                              await ctrl.verifyPayment(p.id, true);
-                                              if (context.mounted) {
-                                                showSnack(context, 'Payment verified & receipt generated!');
+                                              try {
+                                                await ctrl.verifyPayment(p.id, true);
+                                                if (context.mounted) {
+                                                  showSnack(context, 'Payment verified & receipt generated!');
+                                                }
+                                              } catch (e) {
+                                                if (context.mounted) {
+                                                  showSnack(context, e.toString().replaceFirst('Exception: ', ''), isError: true);
+                                                }
                                               }
                                             },
                                             icon: const Icon(Icons.check_rounded, size: 16),
@@ -521,8 +586,14 @@ class OwnerApprovalsScreen extends StatelessWidget {
                                           const Spacer(),
                                           FilledButton(
                                             onPressed: () async {
-                                              await ctrl.publishMeterReading(m.id);
-                                              if (context.mounted) showSnack(context, 'Electricity bill published!');
+                                              try {
+                                                await ctrl.publishMeterReading(m.id);
+                                                if (context.mounted) showSnack(context, 'Electricity bill published!');
+                                              } catch (e) {
+                                                if (context.mounted) {
+                                                  showSnack(context, e.toString().replaceFirst('Exception: ', ''), isError: true);
+                                                }
+                                              }
                                             },
                                             child: const Text('Approve & Publish'),
                                           ),

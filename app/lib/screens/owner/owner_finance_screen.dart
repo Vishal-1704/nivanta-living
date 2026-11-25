@@ -18,6 +18,18 @@ class OwnerFinanceScreen extends StatefulWidget {
 
 class _OwnerFinanceScreenState extends State<OwnerFinanceScreen> {
   String _invoiceFilter = 'all';
+  DateTime _selectedMonth = DateTime(DateTime.now().year, DateTime.now().month);
+  bool _allMonths = false;
+
+  String get _monthKey => DateFormat('yyyy-MM').format(_selectedMonth);
+  String get _monthLabel => DateFormat('MMM yyyy').format(_selectedMonth);
+
+  void _shiftMonth(int delta) {
+    setState(() {
+      _allMonths = false;
+      _selectedMonth = DateTime(_selectedMonth.year, _selectedMonth.month + delta);
+    });
+  }
 
   static const _staffCategories = [
     ('caretaker_salary', 'Caretaker Salary'),
@@ -324,16 +336,32 @@ class _OwnerFinanceScreenState extends State<OwnerFinanceScreen> {
   @override
   Widget build(BuildContext context) {
     final ctrl = widget.ctrl;
-    final income = ctrl.totalCollectedThisMonth;
-    final staffExp = ctrl.staffExpenses.fold(0.0, (s, e) => s + e.amount);
-    final pettyCashExp = ctrl.cashEntries
-        .where((e) => e.entryType == 'expense')
-        .fold(0.0, (s, e) => s + e.amount);
-    final totalExp = staffExp + pettyCashExp;
-    final net = income - totalExp;
     final primary = ctrl.brand.primaryColor;
 
-    final filteredInvoices = ctrl.invoices.where((inv) {
+    final monthInvoices = _allMonths
+        ? ctrl.invoices
+        : ctrl.invoices.where((inv) => inv.billingMonth == _monthKey).toList();
+    final monthPayments = _allMonths
+        ? ctrl.payments.where((p) => p.status == 'verified').toList()
+        : ctrl.payments
+            .where((p) => p.status == 'verified' && DateFormat('yyyy-MM').format(p.createdAt.toLocal()) == _monthKey)
+            .toList();
+    final monthStaffExpenses = _allMonths
+        ? ctrl.staffExpenses
+        : ctrl.staffExpenses.where((e) => e.expenseMonth == _monthKey).toList();
+    final monthCashExpenses = (_allMonths
+            ? ctrl.cashEntries.where((e) => e.entryType == 'expense')
+            : ctrl.cashEntries.where(
+                (e) => e.entryType == 'expense' && DateFormat('yyyy-MM').format(e.createdAt.toLocal()) == _monthKey))
+        .toList();
+
+    final income = monthPayments.fold(0.0, (s, p) => s + p.amount);
+    final staffExp = monthStaffExpenses.fold(0.0, (s, e) => s + e.amount);
+    final pettyCashExp = monthCashExpenses.fold(0.0, (s, e) => s + e.amount);
+    final totalExp = staffExp + pettyCashExp;
+    final net = income - totalExp;
+
+    final filteredInvoices = monthInvoices.where((inv) {
       if (_invoiceFilter == 'pending') return inv.balanceDue > 0;
       if (_invoiceFilter == 'paid') return inv.balanceDue <= 0;
       return true;
@@ -344,7 +372,38 @@ class _OwnerFinanceScreenState extends State<OwnerFinanceScreen> {
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+            child: Row(
+              children: [
+                IconButton.outlined(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: 'Previous Month',
+                  onPressed: () => _shiftMonth(-1),
+                  icon: const Icon(Icons.chevron_left_rounded, size: 19),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  _allMonths ? 'All Months' : _monthLabel,
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
+                ),
+                const SizedBox(width: 6),
+                IconButton.outlined(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: 'Next Month',
+                  onPressed: () => _shiftMonth(1),
+                  icon: const Icon(Icons.chevron_right_rounded, size: 19),
+                ),
+                const Spacer(),
+                FilterChip(
+                  label: const Text('All Time', style: TextStyle(fontSize: 11.5)),
+                  selected: _allMonths,
+                  onSelected: (v) => setState(() => _allMonths = v),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
             child: Container(
               padding: const EdgeInsets.all(16),
               decoration: AppTheme.obsidianMetalCard(primary),
@@ -354,9 +413,9 @@ class _OwnerFinanceScreenState extends State<OwnerFinanceScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'MONTHLY NET SUMMARY',
-                        style: TextStyle(
+                      Text(
+                        _allMonths ? 'ALL-TIME NET SUMMARY' : '${_monthLabel.toUpperCase()} NET SUMMARY',
+                        style: const TextStyle(
                           color: AppTheme.textSecondary,
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -401,8 +460,8 @@ class _OwnerFinanceScreenState extends State<OwnerFinanceScreen> {
           TabBar(
             labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
             tabs: [
-              Tab(text: 'Rent Ledger (${ctrl.invoices.length})'),
-              Tab(text: 'Expenses (${ctrl.staffExpenses.length + ctrl.cashEntries.where((e) => e.entryType == 'expense').length})'),
+              Tab(text: 'Rent Ledger (${monthInvoices.length})'),
+              Tab(text: 'Expenses (${monthStaffExpenses.length + monthCashExpenses.length})'),
             ],
           ),
           Expanded(
@@ -536,14 +595,14 @@ class _OwnerFinanceScreenState extends State<OwnerFinanceScreen> {
                 ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
-                    if (ctrl.staffExpenses.isEmpty && pettyCashExp == 0)
+                    if (monthStaffExpenses.isEmpty && monthCashExpenses.isEmpty)
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 40),
                         child: Center(
-                          child: Text('No expenses recorded yet.', style: TextStyle(color: AppTheme.textSecondary)),
+                          child: Text('No expenses recorded for this period.', style: TextStyle(color: AppTheme.textSecondary)),
                         ),
                       ),
-                    ...ctrl.staffExpenses.map((e) => Padding(
+                    ...monthStaffExpenses.map((e) => Padding(
                           padding: const EdgeInsets.only(bottom: 8),
                           child: Card(
                             child: ListTile(
@@ -574,7 +633,7 @@ class _OwnerFinanceScreenState extends State<OwnerFinanceScreen> {
                             ),
                           ),
                         )),
-                    ...ctrl.cashEntries.where((e) => e.entryType == 'expense').map((e) => Padding(
+                    ...monthCashExpenses.map((e) => Padding(
                           padding: const EdgeInsets.only(bottom: 8),
                           child: Card(
                             child: ListTile(
