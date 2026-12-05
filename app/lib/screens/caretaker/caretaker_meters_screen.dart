@@ -185,7 +185,7 @@ class _CaretakerMetersScreenState extends State<CaretakerMetersScreen> {
                   label: Text(
                     _photoBytes != null
                         ? 'Meter Photo Compressed (${(_photoBytes!.length / 1024).round()} KB) ✓'
-                        : 'Take Meter Photo (Camera)',
+                        : 'Take Meter Photo (Optional)',
                   ),
                 ),
                 if (preview != null) ...[

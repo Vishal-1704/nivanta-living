@@ -44,6 +44,7 @@ class PgProperty {
   final int defaultGraceDays;
   final int defaultNoticeDays;
   final String caretakerPhone;
+  final bool autoPublishMeters;
   final int complaintSlaHours;
   final bool visitorRoomAllowed;
 
@@ -57,6 +58,7 @@ class PgProperty {
     this.defaultGraceDays = 7,
     this.defaultNoticeDays = 30,
     this.caretakerPhone = '',
+    this.autoPublishMeters = false,
     required this.complaintSlaHours,
     required this.visitorRoomAllowed,
   });
@@ -71,6 +73,7 @@ class PgProperty {
         defaultGraceDays: (m['default_grace_days'] ?? 7) as int,
         defaultNoticeDays: (m['default_notice_days'] ?? 30) as int,
         caretakerPhone: (m['caretaker_phone'] ?? '') as String,
+        autoPublishMeters: (m['auto_publish_meters'] ?? false) as bool,
         complaintSlaHours: (m['complaint_sla_hours'] ?? 24) as int,
         visitorRoomAllowed: (m['visitor_room_allowed'] ?? true) as bool,
       );
@@ -212,6 +215,7 @@ class PgMeterReading {
   final String readingType;
   final String status;
   final String billingMonth;
+  final DateTime? autoPublishAt;
   final DateTime createdAt;
 
   const PgMeterReading({
@@ -230,6 +234,7 @@ class PgMeterReading {
     required this.readingType,
     required this.status,
     required this.billingMonth,
+    this.autoPublishAt,
     required this.createdAt,
   });
 
@@ -249,6 +254,7 @@ class PgMeterReading {
         readingType: (m['reading_type'] ?? 'monthly') as String,
         status: (m['status'] ?? 'pending_owner') as String,
         billingMonth: (m['billing_month'] ?? '') as String,
+        autoPublishAt: DateTime.tryParse((m['auto_publish_at'] ?? '').toString()),
         createdAt: DateTime.tryParse((m['created_at'] ?? '').toString()) ?? DateTime.now(),
       );
 }

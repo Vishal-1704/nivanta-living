@@ -1,7 +1,10 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../core/app_controller.dart';
+import '../../core/billing_math.dart';
 import '../../core/models.dart';
+import '../../core/photo_helper.dart';
 import '../../core/theme.dart';
 import '../../widgets/common_widgets.dart';
 
@@ -219,6 +222,159 @@ class OwnerApprovalsScreen extends StatelessWidget {
     );
   }
 
+  void _openEditMeterSheet(BuildContext context, PgMeterReading m) {
+    final readingCtrl = TextEditingController(text: m.currentReading.toStringAsFixed(1));
+    final rateCtrl = TextEditingController(text: m.ratePerUnit.toStringAsFixed(0));
+    Uint8List? newPhotoBytes;
+    bool clearPhoto = false;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) {
+          final curr = double.tryParse(readingCtrl.text);
+          final rate = double.tryParse(rateCtrl.text);
+          final valid = curr != null && curr >= m.previousReading && rate != null && rate > 0;
+          final split = valid
+              ? BillingMath.calculateElectricitySplit(
+                  previousReading: m.previousReading,
+                  currentReading: curr,
+                  ratePerUnit: rate,
+                  occupiedCount: m.occupiedCount,
+                )
+              : null;
+
+          return SafeArea(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('Correct Bill · ${ctrl.roomLabel(m.roomId)}',
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Previous Locked: ${m.previousReading.toStringAsFixed(1)} kWh · Split across ${m.occupiedCount} occupied bed(s)',
+                      style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: readingCtrl,
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            onChanged: (_) => setS(() {}),
+                            decoration: const InputDecoration(labelText: 'Current kWh'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextField(
+                            controller: rateCtrl,
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            onChanged: (_) => setS(() {}),
+                            decoration: const InputDecoration(labelText: 'Rate (₹/kWh)'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () async {
+                              final bytes = await pickAndCompressPhoto(ctx, title: 'Update Meter Photo (Optional)');
+                              if (bytes != null && ctx.mounted) {
+                                setS(() {
+                                  newPhotoBytes = bytes;
+                                  clearPhoto = false;
+                                });
+                              }
+                            },
+                            icon: const Icon(Icons.camera_alt_outlined, size: 17),
+                            label: Text(
+                              newPhotoBytes != null
+                                  ? 'New Photo Selected ✓'
+                                  : (m.photoUrl.isNotEmpty && !clearPhoto
+                                      ? 'Replace Photo (Optional)'
+                                      : 'Add Photo (Optional)'),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                        if ((m.photoUrl.isNotEmpty || newPhotoBytes != null) && !clearPhoto) ...[
+                          const SizedBox(width: 8),
+                          TextButton(
+                            onPressed: () => setS(() {
+                              newPhotoBytes = null;
+                              clearPhoto = true;
+                            }),
+                            child: const Text('Remove', style: TextStyle(color: AppTheme.danger)),
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (split != null) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppTheme.successBg,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: AppTheme.successBorder),
+                        ),
+                        child: Text(
+                          '${split.units.toStringAsFixed(1)} units = ${inrFormat.format(split.totalAmount)} · ${inrFormat.format(split.perTenantShare)} / resident',
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.success),
+                        ),
+                      ),
+                    ] else ...[
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Enter a valid reading (>= previous kWh) and positive rate.',
+                        style: TextStyle(fontSize: 12, color: AppTheme.danger),
+                      ),
+                    ],
+                    const SizedBox(height: 14),
+                    FilledButton(
+                      onPressed: !valid
+                          ? null
+                          : () async {
+                              Navigator.pop(ctx);
+                              try {
+                                await ctrl.updatePendingMeterReading(
+                                  reading: m,
+                                  currentReading: curr,
+                                  ratePerUnit: rate,
+                                  photoBytes: newPhotoBytes,
+                                  clearPhoto: clearPhoto,
+                                );
+                                if (context.mounted) showSnack(context, 'Meter reading & bill updated!');
+                              } catch (e) {
+                                if (context.mounted) {
+                                  showSnack(context, e.toString().replaceFirst('Exception: ', ''), isError: true);
+                                }
+                              }
+                            },
+                      child: const Text('Save Corrected Reading'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   void _openMeterDetailSheet(BuildContext context, PgMeterReading m) {
     final occupants = ctrl.activeTenanciesForRoom(m.roomId);
     final timeStr = DateFormat('dd MMM yyyy, hh:mm a').format(m.createdAt.toLocal());
@@ -256,6 +412,8 @@ class OwnerApprovalsScreen extends StatelessWidget {
               _detailRow('Active Occupants', '${m.occupiedCount} (${occupants.map((t) => t.tenantName).join(', ')})'),
               _detailRow('Per-Bed Share', '${inrFormat.format(m.perTenantShare)} / resident'),
               _detailRow('Snapped On', timeStr),
+              if (m.autoPublishAt != null)
+                _detailRow('Auto-Publish Window', DateFormat('hh:mm a').format(m.autoPublishAt!.toLocal())),
               if (m.photoUrl.isNotEmpty) ...[
                 const SizedBox(height: 10),
                 OutlinedButton.icon(
@@ -267,7 +425,16 @@ class OwnerApprovalsScreen extends StatelessWidget {
                   label: const Text('Inspect Sub-Meter Photo'),
                 ),
               ],
-              const SizedBox(height: 14),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  _openEditMeterSheet(context, m);
+                },
+                icon: const Icon(Icons.edit_outlined, size: 17),
+                label: const Text('Edit Reading / Correct Bill'),
+              ),
+              const SizedBox(height: 10),
               FilledButton(
                 onPressed: () async {
                   Navigator.pop(ctx);
@@ -356,8 +523,16 @@ class OwnerApprovalsScreen extends StatelessWidget {
               Text('Cash Custody · ${p.name}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
               const SizedBox(height: 6),
               Text(
-                'Net Cash With Caretaker: ${inrFormat.format(cash)}',
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppTheme.textPrimary),
+                cash < 0
+                    ? 'Staff Owed (Reimburse): ${inrFormat.format(cash.abs())}'
+                    : (cash > 0
+                        ? 'Net Cash With Caretaker: ${inrFormat.format(cash)}'
+                        : 'Cash Custody Settled: ₹0'),
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: cash < 0 ? AppTheme.danger : (cash > 0 ? AppTheme.textPrimary : AppTheme.success),
+                ),
               ),
               const SizedBox(height: 12),
               if (entries.isEmpty)
@@ -581,8 +756,13 @@ class OwnerApprovalsScreen extends StatelessWidget {
                                             TextButton.icon(
                                               onPressed: () => showImagePreviewDialog(context, m.photoUrl, 'Meter Photo'),
                                               icon: const Icon(Icons.photo_camera_outlined, size: 16),
-                                              label: const Text('View Photo'),
+                                              label: const Text('Photo'),
                                             ),
+                                          TextButton.icon(
+                                            onPressed: () => _openEditMeterSheet(context, m),
+                                            icon: const Icon(Icons.edit_outlined, size: 16),
+                                            label: const Text('Edit'),
+                                          ),
                                           const Spacer(),
                                           FilledButton(
                                             onPressed: () async {
@@ -625,7 +805,14 @@ class OwnerApprovalsScreen extends StatelessWidget {
                           child: ListTile(
                             onTap: () => _openCashCustodyDetailSheet(context, p, cash),
                             title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                            subtitle: Text('Cash held: ${inrFormat.format(cash)} · Tap for ledger', style: const TextStyle(fontSize: 12)),
+                            subtitle: Text(
+                              cash < 0
+                                  ? 'Staff owed: ${inrFormat.format(cash.abs())} · Tap for ledger'
+                                  : (cash > 0
+                                      ? 'Cash held: ${inrFormat.format(cash)} · Tap for ledger'
+                                      : 'Settled ₹0 · Tap for ledger'),
+                              style: const TextStyle(fontSize: 12),
+                            ),
                             trailing: cash > 0
                                 ? FilledButton(
                                     onPressed: () async {
@@ -634,7 +821,9 @@ class OwnerApprovalsScreen extends StatelessWidget {
                                     },
                                     child: const Text('Got Cash ✓'),
                                   )
-                                : const StatusPill(text: 'Settled ✓', color: AppTheme.success),
+                                : (cash < 0
+                                    ? const StatusPill(text: 'Staff Owed', color: AppTheme.danger)
+                                    : const StatusPill(text: 'Settled ✓', color: AppTheme.success)),
                           ),
                         ),
                       );

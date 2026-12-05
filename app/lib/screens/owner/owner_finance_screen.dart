@@ -20,27 +20,46 @@ class _OwnerFinanceScreenState extends State<OwnerFinanceScreen> {
   String _invoiceFilter = 'all';
   String _monthFilter = DateFormat('yyyy-MM').format(DateTime.now());
 
-  bool get _allMonths => _monthFilter == 'all';
-
   List<({String key, String label})> _monthOptions() {
-    final now = DateTime.now();
-    final items = <({String key, String label})>[
-      (key: 'all', label: 'All Months'),
-    ];
-    // Cap strictly to max 2 future months (+2 down to -11).
-    for (int offset = 2; offset >= -11; offset--) {
-      final dt = DateTime(now.year, now.month + offset);
-      items.add((
-        key: DateFormat('yyyy-MM').format(dt),
-        label: DateFormat('MMM yyyy').format(dt),
-      ));
+    final ctrl = widget.ctrl;
+    final recorded = <String>{};
+    final ymPattern = RegExp(r'^\d{4}-\d{2}$');
+
+    void addIfValid(String m) {
+      if (ymPattern.hasMatch(m)) recorded.add(m);
     }
-    return items;
+
+    for (final inv in ctrl.invoices) {
+      addIfValid(inv.billingMonth);
+    }
+    for (final p in ctrl.payments) {
+      if (p.status == 'verified') {
+        addIfValid(DateFormat('yyyy-MM').format(p.createdAt.toLocal()));
+      }
+    }
+    for (final e in ctrl.staffExpenses) {
+      addIfValid(e.expenseMonth);
+    }
+    for (final c in ctrl.cashEntries) {
+      if (c.entryType == 'expense') {
+        addIfValid(DateFormat('yyyy-MM').format(c.createdAt.toLocal()));
+      }
+    }
+
+    if (recorded.isEmpty) {
+      recorded.add(DateFormat('yyyy-MM').format(DateTime.now()));
+    }
+
+    final sortedKeys = recorded.toList()..sort((a, b) => b.compareTo(a));
+    return [
+      if (sortedKeys.length > 1) (key: 'all', label: 'All Months'),
+      for (final key in sortedKeys) (key: key, label: _formatMonthKey(key)),
+    ];
   }
 
-  String get _monthLabel {
-    if (_allMonths) return 'All Months';
-    final parts = _monthFilter.split('-');
+  String _formatMonthKey(String key) {
+    if (key == 'all') return 'All Months';
+    final parts = key.split('-');
     if (parts.length == 2) {
       final y = int.tryParse(parts[0]);
       final m = int.tryParse(parts[1]);
@@ -48,7 +67,7 @@ class _OwnerFinanceScreenState extends State<OwnerFinanceScreen> {
         return DateFormat('MMM yyyy').format(DateTime(y, m));
       }
     }
-    return _monthFilter;
+    return key;
   }
 
   static const _staffCategories = [
@@ -266,7 +285,7 @@ class _OwnerFinanceScreenState extends State<OwnerFinanceScreen> {
                           'Hi ${ten?.tenantName ?? ''}, reminder for ${inv.billingMonth} rent due ${inrFormat.format(inv.balanceDue)} (${ctrl.brand.appName}).',
                     );
                   },
-                  icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+                  icon: const WhatsAppIcon(size: 18, color: Colors.white),
                   label: const Text('Send Payment Reminder on WhatsApp'),
                 ),
             ],
@@ -358,21 +377,27 @@ class _OwnerFinanceScreenState extends State<OwnerFinanceScreen> {
     final ctrl = widget.ctrl;
     final primary = ctrl.brand.primaryColor;
 
-    final monthInvoices = _allMonths
+    final monthOpts = _monthOptions();
+    final effectiveFilter = monthOpts.any((m) => m.key == _monthFilter)
+        ? _monthFilter
+        : monthOpts.firstWhere((m) => m.key != 'all', orElse: () => monthOpts.first).key;
+    final isAllMonths = effectiveFilter == 'all';
+
+    final monthInvoices = isAllMonths
         ? ctrl.invoices
-        : ctrl.invoices.where((inv) => inv.billingMonth == _monthFilter).toList();
-    final monthPayments = _allMonths
+        : ctrl.invoices.where((inv) => inv.billingMonth == effectiveFilter).toList();
+    final monthPayments = isAllMonths
         ? ctrl.payments.where((p) => p.status == 'verified').toList()
         : ctrl.payments
-            .where((p) => p.status == 'verified' && DateFormat('yyyy-MM').format(p.createdAt.toLocal()) == _monthFilter)
+            .where((p) => p.status == 'verified' && DateFormat('yyyy-MM').format(p.createdAt.toLocal()) == effectiveFilter)
             .toList();
-    final monthStaffExpenses = _allMonths
+    final monthStaffExpenses = isAllMonths
         ? ctrl.staffExpenses
-        : ctrl.staffExpenses.where((e) => e.expenseMonth == _monthFilter).toList();
-    final monthCashExpenses = (_allMonths
+        : ctrl.staffExpenses.where((e) => e.expenseMonth == effectiveFilter).toList();
+    final monthCashExpenses = (isAllMonths
             ? ctrl.cashEntries.where((e) => e.entryType == 'expense')
             : ctrl.cashEntries.where(
-                (e) => e.entryType == 'expense' && DateFormat('yyyy-MM').format(e.createdAt.toLocal()) == _monthFilter))
+                (e) => e.entryType == 'expense' && DateFormat('yyyy-MM').format(e.createdAt.toLocal()) == effectiveFilter))
         .toList();
 
     final income = monthPayments.fold(0.0, (s, p) => s + p.amount);
@@ -386,7 +411,6 @@ class _OwnerFinanceScreenState extends State<OwnerFinanceScreen> {
       if (_invoiceFilter == 'paid') return inv.balanceDue <= 0;
       return true;
     }).toList();
-    final monthOpts = _monthOptions();
 
     return DefaultTabController(
       length: 2,
@@ -410,7 +434,7 @@ class _OwnerFinanceScreenState extends State<OwnerFinanceScreen> {
                   ),
                   child: DropdownButtonHideUnderline(
                     child: DropdownButton<String>(
-                      value: monthOpts.any((m) => m.key == _monthFilter) ? _monthFilter : 'all',
+                      value: effectiveFilter,
                       isDense: true,
                       borderRadius: BorderRadius.circular(14),
                       icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: AppTheme.textSecondary),
@@ -439,7 +463,7 @@ class _OwnerFinanceScreenState extends State<OwnerFinanceScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        _allMonths ? 'ALL-TIME NET SUMMARY' : '${_monthLabel.toUpperCase()} NET SUMMARY',
+                        isAllMonths ? 'ALL-TIME NET SUMMARY' : '${_formatMonthKey(effectiveFilter).toUpperCase()} NET SUMMARY',
                         style: const TextStyle(
                           color: AppTheme.textSecondary,
                           fontSize: 11,
@@ -599,7 +623,7 @@ class _OwnerFinanceScreenState extends State<OwnerFinanceScreen> {
                                                             'Hi ${ten?.tenantName ?? ''}, reminder for ${inv.billingMonth} rent due ${inrFormat.format(inv.balanceDue)} (${ctrl.brand.appName}).',
                                                       );
                                                     },
-                                                    icon: const Icon(Icons.chat_bubble_outline_rounded, size: 15, color: AppTheme.success),
+                                                    icon: const WhatsAppIcon(size: 15, color: AppTheme.success),
                                                     label: const Text('Remind', style: TextStyle(fontSize: 12, color: AppTheme.success)),
                                                   ),
                                               ],

@@ -54,6 +54,7 @@ class AppController extends ChangeNotifier {
   bool needsOrgSetup = false;
   bool caretakerUnassigned = false;
   bool ownerGroundOpsMode = false;
+  Map<String, dynamic>? whatsappStatus;
 
   // 22-Table Enterprise Store
   PgOrganization? org;
@@ -808,6 +809,13 @@ class AppController extends ChangeNotifier {
             recoveryEmail: (p?['recovery_email'] ?? '') as String,
           );
         }).toList();
+
+        try {
+          final wa = await _sb.rpc('get_org_whatsapp_status', params: {'p_org_id': org!.id});
+          if (wa is Map) {
+            whatsappStatus = Map<String, dynamic>.from(wa);
+          }
+        } catch (_) {}
       }
       isOnline = true;
       hasLoadedWorkspaceOnce = true;
@@ -854,6 +862,11 @@ class AppController extends ChangeNotifier {
     return 7;
   }
 
+  bool _isMissingColumnError(PostgrestException e) {
+    final msg = e.message.toLowerCase();
+    return e.code == '42703' || e.code == 'PGRST204' || msg.contains('column') || msg.contains('schema cache');
+  }
+
   Future<void> addProperty({
     required String name,
     required String city,
@@ -862,26 +875,28 @@ class AppController extends ChangeNotifier {
     int defaultGraceDays = 7,
     int defaultNoticeDays = 30,
     String caretakerPhone = '',
+    bool autoPublishMeters = false,
   }) async {
     await _runGuarded(() async {
       final cleanPhone = caretakerPhone.trim().isEmpty ? '' : _normalizePhone(caretakerPhone);
-      final base = {
+      final core = {
         'org_id': org!.id,
         'name': name.trim(),
         'city': city.trim(),
         'address': address.trim(),
         'electricity_rate': electricityRate,
-        'default_grace_days': defaultGraceDays,
       };
       try {
         await _sb.from('properties').insert({
-          ...base,
+          ...core,
+          'default_grace_days': defaultGraceDays,
           'default_notice_days': defaultNoticeDays,
           'caretaker_phone': cleanPhone,
+          'auto_publish_meters': autoPublishMeters,
         });
       } on PostgrestException catch (e) {
-        if (e.code == '42703' || e.message.toLowerCase().contains('column')) {
-          await _sb.from('properties').insert(base);
+        if (_isMissingColumnError(e)) {
+          await _sb.from('properties').insert(core);
           await _sb.from('organizations').update({'default_notice_days': defaultNoticeDays}).eq('id', org!.id);
         } else {
           rethrow;
@@ -897,23 +912,23 @@ class AppController extends ChangeNotifier {
     required int defaultGraceDays,
     int? defaultNoticeDays,
     String? caretakerPhone,
+    bool? autoPublishMeters,
   }) async {
     await _runGuarded(() async {
-      final base = {
-        'electricity_rate': electricityRate,
-        'default_grace_days': defaultGraceDays,
-      };
+      final core = {'electricity_rate': electricityRate};
       final extended = {
-        ...base,
+        ...core,
+        'default_grace_days': defaultGraceDays,
         'default_notice_days': ?defaultNoticeDays,
         if (caretakerPhone != null)
           'caretaker_phone': caretakerPhone.trim().isEmpty ? '' : _normalizePhone(caretakerPhone),
+        'auto_publish_meters': ?autoPublishMeters,
       };
       try {
         await _sb.from('properties').update(extended).eq('id', propertyId);
       } on PostgrestException catch (e) {
-        if (e.code == '42703' || e.message.toLowerCase().contains('column')) {
-          await _sb.from('properties').update(base).eq('id', propertyId);
+        if (_isMissingColumnError(e)) {
+          await _sb.from('properties').update(core).eq('id', propertyId);
           if (defaultNoticeDays != null) {
             await _sb.from('organizations').update({'default_notice_days': defaultNoticeDays}).eq('id', org!.id);
           }
@@ -1078,6 +1093,81 @@ class AppController extends ChangeNotifier {
         final err = (resp.data is Map ? resp.data['error'] : null) ?? 'Could not enable tenant login';
         throw Exception(err.toString());
       }
+      await loadWorkspace(quiet: true);
+    });
+  }
+
+  /// Updates tenant name/phone on tenancy plus Auth email/phone/PIN when a Resident login exists.
+  Future<void> updateTenantCredentials({
+    required PgTenancy tenancy,
+    required String fullName,
+    required String phone,
+    String? email,
+    String? newPassword,
+  }) async {
+    await _runGuarded(() async {
+      final cleanName = fullName.trim();
+      final normPhone = _normalizePhone(phone);
+      final cleanEmail = email?.trim() ?? '';
+      final cleanPass = newPassword?.trim() ?? '';
+
+      if (cleanName.isEmpty) throw Exception('Resident name cannot be empty.');
+      if (normPhone.length != 10) throw Exception('Enter a valid 10-digit mobile number.');
+      if (cleanPass.isNotEmpty && cleanPass.length < 6) {
+        throw Exception('Login PIN / password must be at least 6 characters.');
+      }
+
+      await _sb.from('tenancies').update({
+        'tenant_name': cleanName,
+        'tenant_phone': normPhone,
+      }).eq('id', tenancy.id);
+
+      if (tenancy.tenantUserId != null) {
+        try {
+          final resp = await _sb.functions.invoke('manage-member', body: {
+            'action': 'update_credentials',
+            'org_id': org!.id,
+            'target_user_id': tenancy.tenantUserId,
+            'full_name': cleanName,
+            'phone': normPhone,
+            'email': cleanEmail,
+            if (cleanPass.isNotEmpty) 'password': cleanPass,
+          });
+          if (resp.status != 200) {
+            final err = (resp.data is Map ? resp.data['error'] : null) ?? 'Could not update login credentials';
+            throw Exception(err.toString());
+          }
+        } on FunctionException catch (_) {
+          // Fallback to existing reset_password action if manage-member hasn't been redeployed yet.
+          if (cleanPass.isNotEmpty) {
+            final resp = await _sb.functions.invoke('manage-member', body: {
+              'action': 'reset_password',
+              'org_id': org!.id,
+              'target_user_id': tenancy.tenantUserId,
+              'password': cleanPass,
+            });
+            if (resp.status != 200) {
+              throw Exception('Contact updated, but PIN reset failed.');
+            }
+          }
+        }
+      } else if (cleanPass.isNotEmpty) {
+        final resp = await _sb.functions.invoke('manage-member', body: {
+          'action': 'create',
+          'org_id': org!.id,
+          'role': 'tenant',
+          'full_name': cleanName,
+          'phone': normPhone,
+          'email': cleanEmail,
+          'password': cleanPass,
+          'assigned_property_id': tenancy.propertyId,
+        });
+        if (resp.status != 200) {
+          final err = (resp.data is Map ? resp.data['error'] : null) ?? 'Could not enable tenant login';
+          throw Exception(err.toString());
+        }
+      }
+
       await loadWorkspace(quiet: true);
     });
   }
@@ -1411,7 +1501,8 @@ class AppController extends ChangeNotifier {
       if (photoBytes != null) {
         photoUrl = await uploadEvidenceBytes('meters', photoBytes, 'jpg');
       }
-      await _sb.from('meter_readings').insert({
+      final autoPublish = propertyById(room.propertyId)?.autoPublishMeters ?? false;
+      final baseRow = {
         'org_id': org!.id,
         'property_id': room.propertyId,
         'room_id': room.id,
@@ -1427,8 +1518,65 @@ class AppController extends ChangeNotifier {
         'status': 'pending_owner',
         'billing_month': DateFormat('yyyy-MM').format(DateTime.now()),
         'submitted_by': currentUser!.id,
-      });
+      };
+      try {
+        await _sb.from('meter_readings').insert({
+          ...baseRow,
+          if (autoPublish) 'auto_publish_at': DateTime.now().toUtc().add(const Duration(hours: 1)).toIso8601String(),
+        });
+      } on PostgrestException catch (e) {
+        if (_isMissingColumnError(e)) {
+          await _sb.from('meter_readings').insert(baseRow);
+        } else {
+          rethrow;
+        }
+      }
       await loadWorkspace();
+    });
+  }
+
+  Future<void> updatePendingMeterReading({
+    required PgMeterReading reading,
+    required double currentReading,
+    required double ratePerUnit,
+    Uint8List? photoBytes,
+    bool clearPhoto = false,
+  }) async {
+    await _runGuarded(() async {
+      final split = BillingMath.calculateElectricitySplit(
+        previousReading: reading.previousReading,
+        currentReading: currentReading,
+        ratePerUnit: ratePerUnit,
+        occupiedCount: reading.occupiedCount,
+      );
+      String? updatedPhoto;
+      if (photoBytes != null) {
+        updatedPhoto = await uploadEvidenceBytes('meters', photoBytes, 'jpg');
+      } else if (clearPhoto) {
+        updatedPhoto = '';
+      }
+      try {
+        await _sb.rpc('update_pending_meter_reading', params: {
+          'p_reading_id': reading.id,
+          'p_current_reading': currentReading,
+          'p_rate_per_unit': ratePerUnit,
+          'p_photo_url': updatedPhoto,
+        });
+      } on PostgrestException {
+        await _sb
+            .from('meter_readings')
+            .update({
+              'current_reading': currentReading,
+              'rate_per_unit': ratePerUnit,
+              'units': split.units,
+              'total_amount': split.totalAmount,
+              'per_tenant_share': split.perTenantShare,
+              'photo_url': ?updatedPhoto,
+            })
+            .eq('id', reading.id)
+            .eq('status', 'pending_owner');
+      }
+      await loadWorkspace(quiet: true);
     });
   }
 
@@ -1453,6 +1601,7 @@ class AppController extends ChangeNotifier {
                   readingType: m.readingType,
                   status: 'published',
                   billingMonth: m.billingMonth,
+                  autoPublishAt: m.autoPublishAt,
                   createdAt: m.createdAt,
                 )
               : m)
@@ -1462,6 +1611,7 @@ class AppController extends ChangeNotifier {
         await _sb.rpc('publish_meter_reading', params: {'p_reading_id': readingId});
         isOnline = true;
         await loadWorkspace(quiet: true);
+        await _notifyMeterBillPublished(readingId);
       } catch (e) {
         // Strict snapshot rollback so offline/failed approvals never leave fake UI state
         meterReadings = prevReadings;
@@ -1470,6 +1620,22 @@ class AppController extends ChangeNotifier {
         rethrow;
       }
     });
+  }
+
+  Future<void> _notifyMeterBillPublished(String readingId) async {
+    if (org == null) return;
+    try {
+      await _sb.functions.invoke(
+        'whatsapp-notify',
+        body: {
+          'action': 'send_meter_bill',
+          'org_id': org!.id,
+          'reading_id': readingId,
+        },
+      );
+    } catch (_) {
+      // Non-blocking: bill publishing succeeds even if WhatsApp isn't configured yet for this PG.
+    }
   }
 
   Future<void> submitUtrPayment({
@@ -1505,6 +1671,13 @@ class AppController extends ChangeNotifier {
   Future<void> verifyPayment(String paymentId, bool approve) async {
     await _runGuarded(() async {
       final prevPays = payments;
+      PgPayment? targetPay;
+      for (final p in payments) {
+        if (p.id == paymentId) {
+          targetPay = p;
+          break;
+        }
+      }
       payments = payments
           .map((p) => p.id == paymentId
               ? PgPayment(
@@ -1528,6 +1701,16 @@ class AppController extends ChangeNotifier {
         await _sb.rpc('verify_payment', params: {'p_payment_id': paymentId, 'p_approve': approve});
         isOnline = true;
         await loadWorkspace(quiet: true);
+        if (approve && targetPay != null && targetPay.amount > 5000) {
+          await _notifyHighValuePayment(
+            amount: targetPay.amount,
+            propertyId: targetPay.propertyId,
+            tenancyId: targetPay.tenancyId,
+            mode: targetPay.mode.toUpperCase(),
+            refText: targetPay.utrNumber.isNotEmpty ? targetPay.utrNumber : targetPay.receiptNo,
+            paymentRefId: targetPay.id,
+          );
+        }
       } catch (e) {
         payments = prevPays;
         if (_isNetworkError(e)) isOnline = false;
@@ -1566,6 +1749,16 @@ class AppController extends ChangeNotifier {
         });
         isOnline = true;
         await loadWorkspace(quiet: true);
+        if (entryType == 'cash_collected' && amount > 5000) {
+          await _notifyHighValuePayment(
+            amount: amount,
+            propertyId: propertyId,
+            tenancyId: tenancyId,
+            mode: 'Cash',
+            refText: description.trim().isNotEmpty ? description.trim() : category,
+            paymentRefId: 'cash_${DateTime.now().millisecondsSinceEpoch}',
+          );
+        }
       } catch (e) {
         if (_isNetworkError(e) && org != null && currentUser != null) {
           await _enqueueOutbox('cash_entry', {
@@ -1900,6 +2093,91 @@ class AppController extends ChangeNotifier {
     await launchUrl(url, mode: LaunchMode.externalApplication);
   }
 
+  Future<Map<String, dynamic>> sendBulkRentRemindersViaCloudApi(List<PgInvoice> pending) async {
+    if (org == null) throw Exception('Organization not loaded');
+    final ids = pending.where((inv) => inv.balanceDue > 0).map((inv) => inv.id).toList();
+    if (ids.isEmpty) return {'ok': true, 'sent': 0, 'failed': 0, 'skipped': 0};
+    try {
+      final resp = await _sb.functions.invoke(
+        'whatsapp-notify',
+        body: {
+          'action': 'remind_pending',
+          'org_id': org!.id,
+          'invoice_ids': ids,
+        },
+      );
+      final data = resp.data is Map<String, dynamic>
+          ? resp.data as Map<String, dynamic>
+          : (resp.data is Map ? Map<String, dynamic>.from(resp.data as Map) : <String, dynamic>{});
+      if (resp.status >= 400 || data['ok'] == false) {
+        throw Exception((data['error'] ?? 'WhatsApp Cloud API request failed (${resp.status})').toString());
+      }
+      return data;
+    } on FunctionException catch (e) {
+      if (e.status == 404) {
+        throw Exception('WhatsApp Cloud API is not deployed on this PG yet — use individual Send buttons below.');
+      }
+      final details = e.details;
+      final msg = details is Map ? details['error']?.toString() : details?.toString();
+      throw Exception((msg != null && msg.isNotEmpty) ? msg : 'WhatsApp Cloud API request failed (${e.status})');
+    }
+  }
+
+  Future<Map<String, dynamic>> sendOwnerDailySnapshotNow() async {
+    if (org == null) throw Exception('Organization not loaded');
+    try {
+      final resp = await _sb.functions.invoke(
+        'whatsapp-notify',
+        body: {
+          'action': 'daily_snapshot',
+          'org_id': org!.id,
+          'force': true,
+        },
+      );
+      final data = resp.data is Map<String, dynamic>
+          ? resp.data as Map<String, dynamic>
+          : (resp.data is Map ? Map<String, dynamic>.from(resp.data as Map) : <String, dynamic>{});
+      if (resp.status >= 400 || data['ok'] == false) {
+        throw Exception((data['error'] ?? 'Could not send daily WhatsApp summary (${resp.status})').toString());
+      }
+      return data;
+    } on FunctionException catch (e) {
+      final details = e.details;
+      final msg = details is Map ? details['error']?.toString() : details?.toString();
+      throw Exception((msg != null && msg.isNotEmpty) ? msg : 'Could not send daily WhatsApp summary (${e.status})');
+    }
+  }
+
+  Future<void> _notifyHighValuePayment({
+    required double amount,
+    required String propertyId,
+    String? tenancyId,
+    required String mode,
+    required String refText,
+    required String paymentRefId,
+  }) async {
+    if (org == null || amount <= 5000) return;
+    try {
+      final payer = tenancyId != null ? (tenancyById(tenancyId)?.tenantName ?? 'Resident') : 'Resident';
+      final propName = propertyName(propertyId);
+      await _sb.functions.invoke(
+        'whatsapp-notify',
+        body: {
+          'action': 'payment_alert',
+          'org_id': org!.id,
+          'amount': amount,
+          'payer_name': payer,
+          'property_name': propName.isNotEmpty ? propName : brand.appName,
+          'mode': mode,
+          'ref_text': refText,
+          'payment_ref_id': paymentRefId,
+        },
+      );
+    } catch (_) {
+      // Non-blocking alert: payment verification/logging succeeds even if WhatsApp isn't configured for this PG.
+    }
+  }
+
   // =========================================================================
   // Computed Queries & Helpers
   // =========================================================================
@@ -1942,14 +2220,14 @@ class AppController extends ChangeNotifier {
 
   String roomLabel(String? roomId) {
     for (final r in rooms) {
-      if (r.id == roomId) return 'RM ${r.roomNo}';
+      if (r.id == roomId) return 'Room ${r.roomNo}';
     }
     return '';
   }
 
   String bedLabelById(String? bedId) {
     for (final b in beds) {
-      if (b.id == bedId) return '${roomLabel(b.roomId)}-${b.bedLabel}';
+      if (b.id == bedId) return '${roomLabel(b.roomId)} · Bed ${b.bedLabel}';
     }
     return '';
   }
@@ -1963,6 +2241,145 @@ class AppController extends ChangeNotifier {
   double get totalExpenses =>
       cashEntries.where((c) => c.entryType == 'expense').fold(0.0, (s, c) => s + c.amount) +
       staffExpenses.fold(0.0, (s, e) => s + e.amount);
+
+  /// Computes time-scoped financial summary (`this_month`, `last_month`, `yearly`)
+  /// plus a 6-month collection trend for the Owner Overview card.
+  ({
+    double collected,
+    double expected,
+    double pending,
+    double expenses,
+    int? deltaPct,
+    String periodLabel,
+    String compareLabel,
+    List<({String label, double collected, double expected, bool isCurrent})> bars,
+  }) computeOverviewAnalytics({
+    required String scope, // 'this_month' | 'last_month' | 'yearly'
+    String? propertyId,
+  }) {
+    final now = DateTime.now();
+    final thisMonthDt = DateTime(now.year, now.month);
+    final lastMonthDt = DateTime(now.year, now.month - 1);
+    final thisMonthKey = DateFormat('yyyy-MM').format(thisMonthDt);
+    final lastMonthKey = DateFormat('yyyy-MM').format(lastMonthDt);
+    final yearStr = '${now.year}';
+    final prevYearStr = '${now.year - 1}';
+
+    bool matchesProp(String pId) => propertyId == null || pId == propertyId;
+
+    double sumCollectedForMonth(String mKey) => payments
+        .where((p) =>
+            p.status == 'verified' &&
+            matchesProp(p.propertyId) &&
+            DateFormat('yyyy-MM').format(p.createdAt.toLocal()) == mKey)
+        .fold(0.0, (s, p) => s + p.amount);
+
+    double sumExpectedForMonth(String mKey) => invoices
+        .where((inv) => matchesProp(inv.propertyId) && inv.billingMonth == mKey)
+        .fold(0.0, (s, inv) => s + inv.totalAmount);
+
+    double sumPendingForMonth(String mKey) => invoices
+        .where((inv) => matchesProp(inv.propertyId) && inv.billingMonth == mKey && inv.status != 'paid')
+        .fold(0.0, (s, inv) => s + inv.balanceDue);
+
+    double sumExpensesForMonth(String mKey) {
+      final staff = staffExpenses
+          .where((e) => matchesProp(e.propertyId) && e.expenseMonth == mKey)
+          .fold(0.0, (s, e) => s + e.amount);
+      final cash = cashEntries
+          .where((c) =>
+              c.entryType == 'expense' &&
+              matchesProp(c.propertyId) &&
+              DateFormat('yyyy-MM').format(c.createdAt.toLocal()) == mKey)
+          .fold(0.0, (s, c) => s + c.amount);
+      return staff + cash;
+    }
+
+    double collected = 0;
+    double expected = 0;
+    double pending = 0;
+    double expenses = 0;
+    double prevCollected = 0;
+    String periodLabel = DateFormat('MMM').format(thisMonthDt);
+    String compareLabel = DateFormat('MMM').format(lastMonthDt);
+
+    if (scope == 'last_month') {
+      final prev2Key = DateFormat('yyyy-MM').format(DateTime(now.year, now.month - 2));
+      collected = sumCollectedForMonth(lastMonthKey);
+      expected = sumExpectedForMonth(lastMonthKey);
+      pending = sumPendingForMonth(lastMonthKey);
+      expenses = sumExpensesForMonth(lastMonthKey);
+      prevCollected = sumCollectedForMonth(prev2Key);
+      periodLabel = DateFormat('MMM').format(lastMonthDt);
+      compareLabel = DateFormat('MMM').format(DateTime(now.year, now.month - 2));
+    } else if (scope == 'yearly') {
+      collected = payments
+          .where((p) =>
+              p.status == 'verified' && matchesProp(p.propertyId) && p.createdAt.toLocal().year == now.year)
+          .fold(0.0, (s, p) => s + p.amount);
+      expected = invoices
+          .where((inv) => matchesProp(inv.propertyId) && inv.billingMonth.startsWith('$yearStr-'))
+          .fold(0.0, (s, inv) => s + inv.totalAmount);
+      pending = invoices
+          .where((inv) =>
+              matchesProp(inv.propertyId) && inv.billingMonth.startsWith('$yearStr-') && inv.status != 'paid')
+          .fold(0.0, (s, inv) => s + inv.balanceDue);
+      final staffY = staffExpenses
+          .where((e) => matchesProp(e.propertyId) && e.expenseMonth.startsWith('$yearStr-'))
+          .fold(0.0, (s, e) => s + e.amount);
+      final cashY = cashEntries
+          .where((c) =>
+              c.entryType == 'expense' &&
+              matchesProp(c.propertyId) &&
+              c.createdAt.toLocal().year == now.year)
+          .fold(0.0, (s, c) => s + c.amount);
+      expenses = staffY + cashY;
+      prevCollected = payments
+          .where((p) =>
+              p.status == 'verified' && matchesProp(p.propertyId) && p.createdAt.toLocal().year == now.year - 1)
+          .fold(0.0, (s, p) => s + p.amount);
+      periodLabel = yearStr;
+      compareLabel = prevYearStr;
+    } else {
+      collected = sumCollectedForMonth(thisMonthKey);
+      expected = sumExpectedForMonth(thisMonthKey);
+      pending = sumPendingForMonth(thisMonthKey);
+      expenses = sumExpensesForMonth(thisMonthKey);
+      prevCollected = sumCollectedForMonth(lastMonthKey);
+      periodLabel = DateFormat('MMM').format(thisMonthDt);
+      compareLabel = DateFormat('MMM').format(lastMonthDt);
+    }
+
+    // If current month has invoices without verified payments or unbilled active rent, ensure expected >= collected+pending
+    if (expected < collected + pending) expected = collected + pending;
+
+    final int? deltaPct = prevCollected > 0
+        ? (((collected - prevCollected) / prevCollected) * 100).round()
+        : null;
+
+    final bars = <({String label, double collected, double expected, bool isCurrent})>[];
+    for (int i = 5; i >= 0; i--) {
+      final dt = DateTime(now.year, now.month - i);
+      final k = DateFormat('yyyy-MM').format(dt);
+      bars.add((
+        label: DateFormat('MMM').format(dt),
+        collected: sumCollectedForMonth(k),
+        expected: sumExpectedForMonth(k),
+        isCurrent: scope == 'last_month' ? i == 1 : i == 0,
+      ));
+    }
+
+    return (
+      collected: collected,
+      expected: expected,
+      pending: pending,
+      expenses: expenses,
+      deltaPct: deltaPct,
+      periodLabel: periodLabel,
+      compareLabel: compareLabel,
+      bars: bars,
+    );
+  }
 
   double get estimatedMonthlyVacancyLoss {
     double loss = 0;

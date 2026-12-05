@@ -116,6 +116,88 @@ Deno.serve(async (req) => {
       })
     }
 
+    if (action === 'update_credentials') {
+      if (!isOwner) {
+        return new Response(JSON.stringify({ error: 'Only PG Owner can update member credentials' }), {
+          status: 403,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        })
+      }
+      if (!target_user_id) {
+        return new Response(JSON.stringify({ error: 'target_user_id required' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        })
+      }
+
+      const { data: targetMem } = await supabaseAdmin
+        .from('org_memberships')
+        .select('id')
+        .eq('org_id', org_id)
+        .eq('user_id', target_user_id)
+        .limit(1)
+        .maybeSingle()
+
+      if (!targetMem) {
+        return new Response(JSON.stringify({ error: 'Target user does not belong to your PG org' }), {
+          status: 403,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        })
+      }
+
+      const normPhone = String(phone ?? '').replace(/\D/g, '').slice(-10)
+      if (normPhone.length !== 10) {
+        return new Response(JSON.stringify({ error: 'Valid 10-digit phone is required' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        })
+      }
+      const cleanName = String(full_name ?? '').trim()
+      const cleanEmail = email && String(email).includes('@') ? String(email).trim() : ''
+      const cleanPassword = password ? String(password).trim() : ''
+      if (cleanPassword && cleanPassword.length < 6) {
+        return new Response(JSON.stringify({ error: 'Password / PIN must be at least 6 characters' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        })
+      }
+
+      const authPayload: Record<string, unknown> = {
+        email: cleanEmail || `${normPhone}@auth.nivanta.local`,
+        email_confirm: true,
+        user_metadata: {
+          full_name: cleanName,
+          phone: normPhone,
+          recovery_email: cleanEmail,
+        },
+      }
+      if (cleanPassword) authPayload.password = cleanPassword
+
+      const { error: authErr } = await supabaseAdmin.auth.admin.updateUserById(target_user_id, authPayload)
+      if (authErr) throw authErr
+
+      await supabaseAdmin.from('profiles').upsert({
+        user_id: target_user_id,
+        full_name: cleanName,
+        phone: normPhone,
+        recovery_email: cleanEmail,
+      })
+
+      await supabaseAdmin
+        .from('tenancies')
+        .update({
+          ...(cleanName ? { tenant_name: cleanName } : {}),
+          tenant_phone: normPhone,
+        })
+        .eq('org_id', org_id)
+        .eq('tenant_user_id', target_user_id)
+
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+
     // Default: create or link member
     // Caretakers may ONLY create/enroll Tenant logins strictly within their own assigned_property_id.
     if (!isOwner) {

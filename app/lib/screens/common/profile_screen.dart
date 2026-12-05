@@ -17,11 +17,6 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  String _memberRoleFilter = 'all'; // all, caretaker, tenant
-  String? _memberPropertyFilter;
-  String? _memberLocationFilter;
-  String _memberSearch = '';
-
   @override
   Widget build(BuildContext context) {
     final c = widget.ctrl;
@@ -83,8 +78,93 @@ class _ProfileScreenState extends State<ProfileScreen> {
             const SizedBox(height: 18),
 
             if (isOwner) ...[
+              // 1. Payments & Daily Operations Setup (Most-used Owner settings at top)
+              _buildSectionHeader('PAYMENTS & OPERATIONS'),
+              Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppTheme.surfaceBorder),
+                ),
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: Icon(Icons.qr_code_2_rounded, color: primary),
+                      title: const Text('Owner UPI ID & Payment QR',
+                          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                      subtitle: Text(
+                        'UPI: ${c.org?.ownerUpiId.isNotEmpty == true ? c.org!.ownerUpiId : "Not set"} · QR ${c.org?.ownerUpiQrUrl.isNotEmpty == true ? "Uploaded ✓" : "Missing"}',
+                        style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                      ),
+                      trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary),
+                      onTap: () => _openOwnerUpiSheet(context),
+                    ),
+                    const Divider(height: 1, color: AppTheme.surfaceBorder),
+                    ListTile(
+                      leading: Icon(Icons.upload_file_rounded, color: primary),
+                      title: const Text('Agreement & KYC Documents',
+                          style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
+                      subtitle: Text('${c.documents.length} documents saved',
+                          style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                      trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary),
+                      onTap: () => _openUploadDocumentSheet(context),
+                    ),
+                    const Divider(height: 1, color: AppTheme.surfaceBorder),
+                    SwitchListTile(
+                      secondary: Icon(Icons.engineering_rounded, color: primary),
+                      title: const Text('Caretaker Work Mode',
+                          style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
+                      subtitle: const Text('Operate one PG directly as caretaker',
+                          style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                      value: c.ownerGroundOpsMode,
+                      activeThumbColor: primary,
+                      onChanged: (val) => c.setOwnerGroundOps(val),
+                    ),
+                    if (c.whatsappStatus?['configured'] == true) ...[
+                      const Divider(height: 1, color: AppTheme.surfaceBorder),
+                      Builder(builder: (context) {
+                        final wa = c.whatsappStatus!;
+                        final active = wa['is_active'] == true;
+                        final mode = (wa['template_mode'] ?? 'sandbox').toString();
+                        final phone = (wa['display_phone'] ?? '').toString();
+                        return ListTile(
+                          leading: Icon(Icons.notifications_active_outlined, color: active ? AppTheme.success : AppTheme.textMuted),
+                          title: const Text('WhatsApp Alerts',
+                              style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
+                          subtitle: Text(
+                            active
+                                ? '${mode == 'sandbox' ? 'Sandbox Demo' : 'Automated'} Active${phone.isNotEmpty ? ' · $phone' : ''}'
+                                : 'Paused by Nivanta Support',
+                            style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                          ),
+                          trailing: active
+                              ? TextButton(
+                                  onPressed: c.busy
+                                      ? null
+                                      : () async {
+                                          try {
+                                            await c.sendOwnerDailySnapshotNow();
+                                            if (context.mounted) {
+                                              showSnack(context, '8 PM summary sent to your WhatsApp!');
+                                            }
+                                          } catch (e) {
+                                            if (context.mounted) {
+                                              showSnack(context, e.toString().replaceFirst('Exception: ', ''), isError: true);
+                                            }
+                                          }
+                                        },
+                                  child: const Text('Send Summary', style: TextStyle(fontSize: 12)),
+                                )
+                              : const StatusPill(text: 'Paused', color: AppTheme.textMuted),
+                        );
+                      }),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
 
-              // Properties & Rooms Setup (Moved out of daily Rooms browse screen)
+              // 2. Properties & Rooms Setup (Compact rows + quick actions)
               _buildSectionHeader('PROPERTIES & ROOMS SETUP'),
               Container(
                 decoration: BoxDecoration(
@@ -109,50 +189,46 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           children: [
                             if (idx > 0) const Divider(height: 1, color: AppTheme.surfaceBorder),
                             Padding(
-                              padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                              padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+                              child: Row(
                                 children: [
-                                  Row(
-                                    children: [
-                                      Icon(Icons.apartment_rounded, color: primary, size: 20),
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                        child: Text(
+                                  Icon(Icons.apartment_rounded, color: primary, size: 20),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
                                           p.city.isNotEmpty ? '${p.name} · ${p.city}' : p.name,
-                                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
                                         ),
-                                      ),
-                                    ],
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          '$roomCount rooms · $bedCount beds · ₹${p.electricityRate.toStringAsFixed(0)}/kWh',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                  const SizedBox(height: 5),
-                                  Text(
-                                    '₹${p.electricityRate.toStringAsFixed(0)}/kWh · ${p.defaultGraceDays}d grace · ${p.defaultNoticeDays}d notice · $roomCount rooms ($bedCount beds)${p.caretakerPhone.isNotEmpty ? ' · Caretaker ${p.caretakerPhone}' : ''}',
-                                    style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary, height: 1.35),
+                                  TextButton(
+                                    style: TextButton.styleFrom(
+                                      visualDensity: VisualDensity.compact,
+                                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                                    ),
+                                    onPressed: () => showEditPropertySettingsSheet(context, c, p),
+                                    child: const Text('Rules', style: TextStyle(fontSize: 12)),
                                   ),
-                                  const SizedBox(height: 8),
-                                  Row(
-                                    children: [
-                                      OutlinedButton.icon(
-                                        style: OutlinedButton.styleFrom(
-                                          visualDensity: VisualDensity.compact,
-                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                        ),
-                                        onPressed: () => showEditPropertySettingsSheet(context, c, p),
-                                        icon: const Icon(Icons.tune_rounded, size: 15),
-                                        label: const Text('Rates & Rules', style: TextStyle(fontSize: 12)),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      OutlinedButton.icon(
-                                        style: OutlinedButton.styleFrom(
-                                          visualDensity: VisualDensity.compact,
-                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                        ),
-                                        onPressed: () => showAddRoomSheet(context, c, initialPropertyId: p.id),
-                                        icon: const Icon(Icons.add_rounded, size: 15),
-                                        label: const Text('Add Room', style: TextStyle(fontSize: 12)),
-                                      ),
-                                    ],
+                                  TextButton(
+                                    style: TextButton.styleFrom(
+                                      visualDensity: VisualDensity.compact,
+                                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                                    ),
+                                    onPressed: () => showAddRoomSheet(context, c, initialPropertyId: p.id),
+                                    child: const Text('+ Room', style: TextStyle(fontSize: 12)),
                                   ),
                                 ],
                               ),
@@ -177,264 +253,101 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 18),
 
-              // Staff & Accounts Management
-              _buildSectionHeader('CARETAKER & RESIDENT LOGINS'),
-              Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppTheme.surfaceBorder),
-                ),
-                child: Column(
-                  children: [
-                    ListTile(
-                      leading: Icon(Icons.person_add_alt_1_rounded, color: primary),
-                      title: const Text('Add Caretaker or Tenant Login', style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
-                      subtitle: Text(
-                        '${c.members.where((m) => m.role == 'caretaker').length} Caretakers · ${c.members.where((m) => m.role == 'tenant').length} Tenants',
-                        style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
-                      ),
-                      trailing: TextButton.icon(
-                        icon: const Icon(Icons.add, size: 16),
-                        label: const Text('Add'),
-                        onPressed: () => _openInviteMemberSheet(context),
-                      ),
-                    ),
-                    if (c.members.any((m) => m.role != 'owner')) ...[
-                      const Divider(height: 1, color: AppTheme.surfaceBorder),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            TextField(
-                              onChanged: (v) => setState(() => _memberSearch = v),
-                              decoration: const InputDecoration(
-                                prefixIcon: Icon(Icons.search_rounded, size: 18),
-                                hintText: 'Filter logins by name, phone, PG or city...',
-                                isDense: true,
-                                contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: Row(
-                                children: [
-                                  for (final r in [
-                                    ('all', 'All'),
-                                    ('caretaker', 'Caretakers'),
-                                    ('tenant', 'Tenants'),
-                                  ])
-                                    Padding(
-                                      padding: const EdgeInsets.only(right: 6),
-                                      child: ChoiceChip(
-                                        label: Text(r.$2, style: const TextStyle(fontSize: 11.5)),
-                                        selected: _memberRoleFilter == r.$1,
-                                        onSelected: (_) => setState(() => _memberRoleFilter = r.$1),
-                                      ),
-                                    ),
-                                  if (c.properties.map((p) => p.city.trim()).where((s) => s.isNotEmpty).toSet().length > 1)
-                                    ...c.properties
-                                        .map((p) => p.city.trim())
-                                        .where((s) => s.isNotEmpty)
-                                        .toSet()
-                                        .map((city) => Padding(
-                                              padding: const EdgeInsets.only(right: 6),
-                                              child: FilterChip(
-                                                label: Text(city, style: const TextStyle(fontSize: 11.5)),
-                                                selected: _memberLocationFilter == city,
-                                                onSelected: (sel) => setState(() {
-                                                  _memberLocationFilter = sel ? city : null;
-                                                  if (sel && _memberPropertyFilter != null) {
-                                                    final pCity = c.propertyCity(_memberPropertyFilter).trim().toLowerCase();
-                                                    if (pCity != city.toLowerCase()) _memberPropertyFilter = null;
-                                                  }
-                                                }),
-                                              ),
-                                            )),
-                                  if (c.properties.length > 1)
-                                    ...c.properties.map((p) => Padding(
-                                          padding: const EdgeInsets.only(right: 6),
-                                          child: FilterChip(
-                                            label: Text(p.name, style: const TextStyle(fontSize: 11.5)),
-                                            selected: _memberPropertyFilter == p.id,
-                                            onSelected: (sel) => setState(() => _memberPropertyFilter = sel ? p.id : null),
-                                          ),
-                                        )),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                    ...c.members.where((m) {
-                      if (m.role == 'owner') return false;
-                      if (_memberRoleFilter != 'all' && m.role != _memberRoleFilter) return false;
-                      final activeTen = m.role == 'tenant'
-                          ? c.tenancies.where((t) => t.tenantUserId == m.userId && t.status != 'checked_out').firstOrNull
-                          : null;
-                      final effPropId = m.assignedPropertyId ?? activeTen?.propertyId;
-                      final effProp = c.propertyById(effPropId);
-                      if (_memberPropertyFilter != null && effPropId != _memberPropertyFilter) return false;
-                      if (_memberLocationFilter != null &&
-                          (effProp?.city.trim().toLowerCase() ?? '') != _memberLocationFilter!.toLowerCase()) {
-                        return false;
-                      }
-                      final mq = _memberSearch.trim().toLowerCase();
-                      if (mq.isNotEmpty) {
-                        final hay = '${m.fullName} ${m.phone} ${effProp?.name ?? ''} ${effProp?.city ?? ''} ${effPropId ?? ''}'
-                            .toLowerCase();
-                        if (!hay.contains(mq)) return false;
-                      }
-                      return true;
-                    }).map((m) {
-                      final activeTen = m.role == 'tenant'
-                          ? c.tenancies.where((t) => t.tenantUserId == m.userId && t.status != 'checked_out').firstOrNull
-                          : null;
-                      final effPropId = m.assignedPropertyId ?? activeTen?.propertyId;
-                      final effProp = c.propertyById(effPropId);
-                      final assignedPg = effProp != null
-                          ? (effProp.city.isNotEmpty ? '${effProp.name} · ${effProp.city}' : effProp.name)
-                          : null;
-                      final isCaretaker = m.role == 'caretaker';
-                      return Column(
-                        children: [
-                          const Divider(height: 1, color: AppTheme.surfaceBorder),
-                          ListTile(
-                            title: Text(
-                              '${m.fullName.isEmpty ? m.phone : m.fullName} · ${m.role[0].toUpperCase()}${m.role.substring(1)}',
-                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
-                            ),
-                            subtitle: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  activeTen != null
-                                      ? 'Phone: ${m.phone} · ${c.bedLabelById(activeTen.bedId)}'
-                                      : 'Phone: ${m.phone}',
-                                  style: const TextStyle(fontSize: 12),
-                                ),
-                                if (isCaretaker || assignedPg != null) ...[
-                                  const SizedBox(height: 4),
-                                  StatusPill(
-                                    text: assignedPg != null ? 'PG: $assignedPg' : 'No PG Assigned',
-                                    color: assignedPg != null ? primary : AppTheme.warning,
-                                  ),
-                                ],
-                              ],
-                            ),
-                            trailing: Wrap(
-                              spacing: 2,
-                              children: [
-                                if (isCaretaker && c.properties.isNotEmpty)
-                                  TextButton(
-                                    onPressed: () => _openReassignPropertyDialog(context, m),
-                                    child: const Text('Assign PG', style: TextStyle(fontSize: 12)),
-                                  ),
-                                TextButton(
-                                  onPressed: () => _openResetMemberPassDialog(context, m.userId, m.fullName),
-                                  child: const Text('Reset PIN', style: TextStyle(fontSize: 12)),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      );
-                    }),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 18),
-
-              // Owner UPI & QR Payment Settings
-              _buildSectionHeader('OWNER UPI & PAYMENT QR'),
-              Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppTheme.surfaceBorder),
-                ),
-                child: ListTile(
-                  leading: Icon(Icons.qr_code_2_rounded, color: primary),
-                  title: const Text('Owner UPI ID & Payment QR',
-                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                  subtitle: Text(
-                    'UPI: ${c.org?.ownerUpiId.isNotEmpty == true ? c.org!.ownerUpiId : "Not set"} · QR ${c.org?.ownerUpiQrUrl.isNotEmpty == true ? "Uploaded ✓" : "Missing"}',
-                    style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+              // 3. Team & Access (Caretakers inline; Resident logins neatly in a searchable sheet)
+              _buildSectionHeader('TEAM & ACCESS LOGINS'),
+              Builder(builder: (context) {
+                final caretakers = c.members.where((m) => m.role == 'caretaker').toList();
+                final residentLogins = c.members.where((m) => m.role == 'tenant').toList();
+                return Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppTheme.surfaceBorder),
                   ),
-                  trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary),
-                  onTap: () => _openOwnerUpiSheet(context),
-                ),
-              ),
-              const SizedBox(height: 18),
-
-              // Caretaker Mode, Docs & Security collapsed cleanly so daily Manage stays uncluttered
-              Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppTheme.surfaceBorder),
-                ),
-                child: Theme(
-                  data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-                  child: ExpansionTile(
-                    leading: const Icon(Icons.settings_outlined, color: AppTheme.textSecondary),
-                    title: const Text('Caretaker Mode, Docs & Security',
-                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                    subtitle: const Text('Caretaker view, KYC docs, password & recovery email',
-                        style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                  child: Column(
                     children: [
-                      const Divider(height: 1, color: AppTheme.surfaceBorder),
-                      SwitchListTile(
-                        secondary: Icon(Icons.engineering_rounded, color: primary),
-                        title: const Text('Caretaker Work Mode',
-                            style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
-                        subtitle: const Text('Operate one PG directly as caretaker',
-                            style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
-                        value: c.ownerGroundOpsMode,
-                        activeThumbColor: primary,
-                        onChanged: (val) => c.setOwnerGroundOps(val),
-                      ),
-                      const Divider(height: 1, color: AppTheme.surfaceBorder),
                       ListTile(
-                        leading: Icon(Icons.upload_file_rounded, color: primary),
-                        title: const Text('Agreement & KYC Documents',
-                            style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
-                        subtitle: Text('${c.documents.length} documents saved',
-                            style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
-                        trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary),
-                        onTap: () => _openUploadDocumentSheet(context),
-                      ),
-                      const Divider(height: 1, color: AppTheme.surfaceBorder),
-                      ListTile(
-                        leading: const Icon(Icons.lock_outline_rounded, color: AppTheme.textSecondary),
-                        title: const Text('Change My Password / PIN',
-                            style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
-                        trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary),
-                        onTap: () => _showChangePasswordDialog(context),
-                      ),
-                      const Divider(height: 1, color: AppTheme.surfaceBorder),
-                      ListTile(
-                        leading: const Icon(Icons.email_outlined, color: AppTheme.textSecondary),
-                        title: const Text('Recovery Email',
-                            style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
+                        leading: Icon(Icons.person_add_alt_1_rounded, color: primary),
+                        title: const Text('Add Staff or Resident Login', style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
                         subtitle: Text(
-                          c.userRecoveryEmail.isEmpty ? 'Not set' : c.userRecoveryEmail,
+                          '${caretakers.length} Caretakers · ${residentLogins.length} Residents',
                           style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
                         ),
-                        trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary),
-                        onTap: () => _showRecoveryEmailDialog(context),
+                        trailing: TextButton.icon(
+                          icon: const Icon(Icons.add, size: 16),
+                          label: const Text('Add'),
+                          onPressed: () => _openInviteMemberSheet(context),
+                        ),
                       ),
+                      if (caretakers.isNotEmpty) ...[
+                        for (final m in caretakers)
+                          Builder(builder: (context) {
+                            final effProp = c.propertyById(m.assignedPropertyId);
+                            final assignedPg = effProp != null
+                                ? (effProp.city.isNotEmpty ? '${effProp.name} · ${effProp.city}' : effProp.name)
+                                : null;
+                            return Column(
+                              children: [
+                                const Divider(height: 1, color: AppTheme.surfaceBorder),
+                                ListTile(
+                                  title: Text(
+                                    '${m.fullName.isEmpty ? m.phone : m.fullName} · Caretaker',
+                                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
+                                  ),
+                                  subtitle: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text('Phone: ${m.phone}', style: const TextStyle(fontSize: 12)),
+                                      const SizedBox(height: 4),
+                                      StatusPill(
+                                        text: assignedPg != null ? 'PG: $assignedPg' : 'No PG Assigned',
+                                        color: assignedPg != null ? primary : AppTheme.warning,
+                                      ),
+                                    ],
+                                  ),
+                                  trailing: Wrap(
+                                    spacing: 2,
+                                    children: [
+                                      if (c.properties.isNotEmpty)
+                                        TextButton(
+                                          onPressed: () => _openReassignPropertyDialog(context, m),
+                                          child: const Text('Assign PG', style: TextStyle(fontSize: 12)),
+                                        ),
+                                      TextButton(
+                                        onPressed: () => _openResetMemberPassDialog(context, m.userId, m.fullName),
+                                        child: const Text('Reset PIN', style: TextStyle(fontSize: 12)),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            );
+                          }),
+                      ],
+                      if (residentLogins.isNotEmpty) ...[
+                        const Divider(height: 1, color: AppTheme.surfaceBorder),
+                        ListTile(
+                          leading: Icon(Icons.people_outline_rounded, color: primary),
+                          title: const Text('Resident App Logins',
+                              style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
+                          subtitle: Text(
+                            '${residentLogins.length} accounts · Search or reset resident PINs',
+                            style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                          ),
+                          trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary),
+                          onTap: () => _openResidentLoginsSheet(context),
+                        ),
+                      ],
                     ],
                   ),
-                ),
-              ),
+                );
+              }),
               const SizedBox(height: 18),
+
+              _buildSectionHeader('ACCOUNT & SECURITY'),
             ],
 
-            // Session card
+            // Account Security & Session card
             Container(
               decoration: BoxDecoration(
                 color: Colors.white,
@@ -443,27 +356,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               child: Column(
                 children: [
-                  if (!isOwner) ...[
-                    ListTile(
-                      leading: const Icon(Icons.lock_outline_rounded, color: AppTheme.textSecondary),
-                      title: const Text('Change My Password / PIN',
-                          style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
-                      trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary),
-                      onTap: () => _showChangePasswordDialog(context),
+                  ListTile(
+                    leading: const Icon(Icons.lock_outline_rounded, color: AppTheme.textSecondary),
+                    title: const Text('Change My Password / PIN',
+                        style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
+                    trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary),
+                    onTap: () => _showChangePasswordDialog(context),
+                  ),
+                  const Divider(height: 1, color: AppTheme.surfaceBorder),
+                  ListTile(
+                    leading: const Icon(Icons.email_outlined, color: AppTheme.textSecondary),
+                    title: const Text('Recovery Email', style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
+                    subtitle: Text(
+                      c.userRecoveryEmail.isEmpty ? 'Not set' : c.userRecoveryEmail,
+                      style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
                     ),
-                    const Divider(height: 1, color: AppTheme.surfaceBorder),
-                    ListTile(
-                      leading: const Icon(Icons.email_outlined, color: AppTheme.textSecondary),
-                      title: const Text('Recovery Email', style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
-                      subtitle: Text(
-                        c.userRecoveryEmail.isEmpty ? 'Not set' : c.userRecoveryEmail,
-                        style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
-                      ),
-                      trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary),
-                      onTap: () => _showRecoveryEmailDialog(context),
-                    ),
-                    const Divider(height: 1, color: AppTheme.surfaceBorder),
-                  ],
+                    trailing: const Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary),
+                    onTap: () => _showRecoveryEmailDialog(context),
+                  ),
+                  const Divider(height: 1, color: AppTheme.surfaceBorder),
                   ListTile(
                     leading: const Icon(Icons.logout_rounded, color: AppTheme.danger),
                     title: const Text(
@@ -499,7 +410,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
             Center(
               child: Text(
-                'Nivanta Living Operations Platform · v2.2.0+1\nClient: ${c.brand.appName}',
+                '${c.brand.appName}\nPowered by Nivanta Living',
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 11, color: AppTheme.textMuted, height: 1.4),
               ),
@@ -522,6 +433,152 @@ class _ProfileScreenState extends State<ProfileScreen> {
           color: AppTheme.textSecondary,
           letterSpacing: 0.5,
         ),
+      ),
+    );
+  }
+
+  void _openResidentLoginsSheet(BuildContext context) {
+    final c = widget.ctrl;
+    final primary = c.brand.primaryColor;
+    String? propertyFilter;
+    String? locationFilter;
+    String search = '';
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) {
+          final cities = c.properties.map((p) => p.city.trim()).where((s) => s.isNotEmpty).toSet().toList();
+          final residents = c.members.where((m) {
+            if (m.role != 'tenant') return false;
+            final activeTen = c.tenancies.where((t) => t.tenantUserId == m.userId && t.status != 'checked_out').firstOrNull;
+            final effPropId = m.assignedPropertyId ?? activeTen?.propertyId;
+            final effProp = c.propertyById(effPropId);
+            if (propertyFilter != null && effPropId != propertyFilter) return false;
+            if (locationFilter != null &&
+                (effProp?.city.trim().toLowerCase() ?? '') != locationFilter!.toLowerCase()) {
+              return false;
+            }
+            final mq = search.trim().toLowerCase();
+            if (mq.isNotEmpty) {
+              final hay = '${m.fullName} ${m.phone} ${effProp?.name ?? ''} ${effProp?.city ?? ''} ${effPropId ?? ''}'
+                  .toLowerCase();
+              if (!hay.contains(mq)) return false;
+            }
+            return true;
+          }).toList();
+
+          return SafeArea(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.82),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(16, 18, 16, MediaQuery.of(ctx).viewInsets.bottom + 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('Resident App Logins (${residents.length})',
+                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                        IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close_rounded)),
+                      ],
+                    ),
+                    TextField(
+                      onChanged: (v) => setS(() => search = v),
+                      decoration: const InputDecoration(
+                        prefixIcon: Icon(Icons.search_rounded, size: 18),
+                        hintText: 'Search by name, phone, PG or city...',
+                        isDense: true,
+                        contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      ),
+                    ),
+                    if (cities.length > 1 || c.properties.length > 1) ...[
+                      const SizedBox(height: 8),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            if (cities.length > 1)
+                              ...cities.map((city) => Padding(
+                                    padding: const EdgeInsets.only(right: 6),
+                                    child: FilterChip(
+                                      label: Text(city, style: const TextStyle(fontSize: 11.5)),
+                                      selected: locationFilter == city,
+                                      onSelected: (sel) => setS(() {
+                                        locationFilter = sel ? city : null;
+                                        if (sel && propertyFilter != null) {
+                                          final pCity = c.propertyCity(propertyFilter).trim().toLowerCase();
+                                          if (pCity != city.toLowerCase()) propertyFilter = null;
+                                        }
+                                      }),
+                                    ),
+                                  )),
+                            if (c.properties.length > 1)
+                              ...c.properties.map((p) => Padding(
+                                    padding: const EdgeInsets.only(right: 6),
+                                    child: FilterChip(
+                                      label: Text(p.name, style: const TextStyle(fontSize: 11.5)),
+                                      selected: propertyFilter == p.id,
+                                      onSelected: (sel) => setS(() => propertyFilter = sel ? p.id : null),
+                                    ),
+                                  )),
+                          ],
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 8),
+                    Flexible(
+                      child: residents.isEmpty
+                          ? const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 28),
+                              child: Center(
+                                child: Text('No resident logins match this filter.',
+                                    style: TextStyle(color: AppTheme.textSecondary)),
+                              ),
+                            )
+                          : ListView.separated(
+                              shrinkWrap: true,
+                              itemCount: residents.length,
+                              separatorBuilder: (_, _) => const Divider(height: 1, color: AppTheme.surfaceBorder),
+                              itemBuilder: (_, i) {
+                                final m = residents[i];
+                                final activeTen = c.tenancies
+                                    .where((t) => t.tenantUserId == m.userId && t.status != 'checked_out')
+                                    .firstOrNull;
+                                final effProp = c.propertyById(m.assignedPropertyId ?? activeTen?.propertyId);
+                                return ListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  title: Text(
+                                    m.fullName.isEmpty ? m.phone : m.fullName,
+                                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
+                                  ),
+                                  subtitle: Text(
+                                    '${m.phone}${activeTen != null ? ' · ${c.bedLabelById(activeTen.bedId)}' : ''}${effProp != null ? ' · ${effProp.name}' : ''}',
+                                    style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                                  ),
+                                  trailing: TextButton(
+                                    style: TextButton.styleFrom(foregroundColor: primary),
+                                    onPressed: () {
+                                      Navigator.pop(ctx);
+                                      _openResetMemberPassDialog(context, m.userId, m.fullName);
+                                    },
+                                    child: const Text('Reset PIN', style: TextStyle(fontSize: 12)),
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }

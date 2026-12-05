@@ -109,15 +109,16 @@ class TenantBillsScreen extends StatelessWidget {
                           tooltip: 'Download PDF Receipt',
                           icon: const Icon(Icons.picture_as_pdf_outlined, size: 19, color: AppTheme.textPrimary),
                           onPressed: () {
+                            final inv = ctrl.invoices.where((i) => i.id == p.invoiceId).firstOrNull;
                             PdfReceiptGenerator.shareRentReceipt(
                               pgBrandName: ctrl.brand.appName,
                               propertyName: ctrl.propertyName(p.propertyId),
                               tenantName: ten?.tenantName ?? ctrl.userFullName,
                               tenantPhone: ctrl.userPhone,
                               roomAndBed: ten != null ? ctrl.bedLabelById(ten.bedId) : '',
-                              billingMonth: 'Current Cycle',
-                              rentAmount: ten?.monthlyRent ?? p.amount,
-                              electricityAmount: 0,
+                              billingMonth: inv?.billingMonth ?? 'Rent Receipt',
+                              rentAmount: inv?.rentAmount ?? ten?.monthlyRent ?? p.amount,
+                              electricityAmount: inv?.electricityAmount ?? 0,
                               totalPaid: p.amount,
                               receiptNo: p.receiptNo,
                               paymentMode: p.mode,
@@ -128,7 +129,7 @@ class TenantBillsScreen extends StatelessWidget {
                         ),
                         IconButton(
                           tooltip: 'Share on WhatsApp',
-                          icon: const Icon(Icons.share_rounded, size: 18, color: AppTheme.success),
+                          icon: const WhatsAppIcon(size: 18, color: AppTheme.success),
                           onPressed: () {
                             ctrl.shareOnWhatsApp(
                               phone: ctrl.userPhone,

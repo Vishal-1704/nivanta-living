@@ -161,8 +161,6 @@ class TenantMoreScreen extends StatelessWidget {
     );
   }
 
-  void _openChangePasswordSheet(BuildContext context) => showChangePasswordSheet(context, ctrl);
-
   @override
   Widget build(BuildContext context) {
     return ListView(
@@ -190,46 +188,6 @@ class TenantMoreScreen extends StatelessWidget {
                 title: Text(ctrl.t('upload_document'), style: const TextStyle(fontWeight: FontWeight.w600)),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => _openUploadKycSheet(context),
-              ),
-              const Divider(height: 1),
-              ListTile(
-                leading: const Icon(Icons.lock_reset_rounded),
-                title: Text(ctrl.t('change_password'), style: const TextStyle(fontWeight: FontWeight.w600)),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => _openChangePasswordSheet(context),
-              ),
-              const Divider(height: 1),
-              ListTile(
-                leading: const Icon(Icons.email_outlined),
-                title: Text(ctrl.t('update_email'), style: const TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: Text(ctrl.userRecoveryEmail.isEmpty ? 'Not set' : ctrl.userRecoveryEmail),
-                onTap: () {
-                  final emCtrl = TextEditingController(text: ctrl.userRecoveryEmail);
-                  showDialog(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: Text(ctrl.t('update_email')),
-                      content: TextField(controller: emCtrl, keyboardType: TextInputType.emailAddress),
-                      actions: [
-                        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctrl.t('cancel'))),
-                        ElevatedButton(
-                          onPressed: () async {
-                            Navigator.pop(ctx);
-                            await ctrl.updateRecoveryEmail(emCtrl.text);
-                            if (context.mounted) showSnack(context, 'Email updated!');
-                          },
-                          child: Text(ctrl.t('save_changes')),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-              const Divider(height: 1),
-              ListTile(
-                leading: const Icon(Icons.logout_rounded, color: AppTheme.danger),
-                title: const Text('Logout', style: TextStyle(fontWeight: FontWeight.w600, color: AppTheme.danger)),
-                onTap: () => ctrl.signOut(),
               ),
             ],
           ),

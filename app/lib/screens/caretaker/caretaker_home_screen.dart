@@ -221,7 +221,6 @@ class CaretakerHomeScreen extends StatelessWidget {
         : ctrl.meterReadings.where((m) => m.propertyId == activePropId).toList();
 
     final openComp = scopedComplaints.where((k) => k.status != 'resolved').length;
-    final breached = scopedComplaints.where((k) => k.isSlaBreached).length;
     final expectedVisitors = scopedVisitors.where((v) => v.status == 'expected').length;
     final cashInHand = ctrl.cashInHandForProperty(activePropId);
     final primary = ctrl.brand.primaryColor;
@@ -254,50 +253,19 @@ class CaretakerHomeScreen extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'Cash Held with You',
-                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
+                Text(
+                  cashInHand < 0 ? 'Owner Owes You (Reimburse)' : 'Cash Held with You',
+                  style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12),
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  inrFormat.format(cashInHand),
-                  style: const TextStyle(
-                    color: AppTheme.textPrimary,
+                  cashInHand == 0 ? '₹0' : inrFormat.format(cashInHand.abs()),
+                  style: TextStyle(
+                    color: cashInHand < 0 ? AppTheme.danger : AppTheme.textPrimary,
                     fontSize: 26,
                     fontWeight: FontWeight.w700,
-                    fontFeatures: [FontFeature.tabularFigures()],
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: primary,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                        ),
-                        onPressed: () => onJumpTab(1),
-                        icon: const Icon(Icons.camera_alt_outlined, size: 16),
-                        label: const Text('Snap Meter', maxLines: 1, style: TextStyle(fontSize: 12.5)),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppTheme.textPrimary,
-                          side: const BorderSide(color: AppTheme.surfaceBorder),
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        ),
-                        onPressed: () => onJumpTab(2),
-                        icon: const Icon(Icons.currency_rupee_rounded, size: 16),
-                        label: const Text('Record Cash', maxLines: 1, style: TextStyle(fontSize: 12.5)),
-                      ),
-                    ),
-                  ],
                 ),
               ],
             ),
@@ -345,29 +313,6 @@ class CaretakerHomeScreen extends StatelessWidget {
                 title: 'Issues & Visitors',
                 subtitle: '$openComp open · $expectedVisitors guests',
                 onTap: () => onJumpTab(3),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: KpiCard(
-                  label: 'Open Issues',
-                  value: '$openComp ($breached SLA)',
-                  color: openComp > 0 ? AppTheme.danger : AppTheme.success,
-                  icon: Icons.build_rounded,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: KpiCard(
-                  label: 'Expected Guests',
-                  value: '$expectedVisitors Today',
-                  color: AppTheme.info,
-                  icon: Icons.badge_rounded,
-                ),
               ),
             ],
           ),

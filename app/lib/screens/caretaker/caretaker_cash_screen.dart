@@ -254,9 +254,9 @@ class _CaretakerCashScreenState extends State<CaretakerCashScreen> {
       padding: const EdgeInsets.all(16),
       children: [
         KpiCard(
-          label: 'Cash Held with You',
-          value: inrFormat.format(cashInHand),
-          color: c.brand.primaryColor,
+          label: cashInHand < 0 ? 'Owner Owes You' : 'Cash Held with You',
+          value: cashInHand == 0 ? '₹0' : inrFormat.format(cashInHand.abs()),
+          color: cashInHand < 0 ? AppTheme.danger : c.brand.primaryColor,
           icon: Icons.account_balance_wallet_rounded,
         ),
         const SizedBox(height: 12),

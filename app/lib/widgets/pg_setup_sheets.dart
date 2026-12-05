@@ -176,86 +176,101 @@ void showEditPropertySettingsSheet(BuildContext context, AppController ctrl, PgP
   final graceCtrl = TextEditingController(text: '${prop.defaultGraceDays}');
   final noticeCtrl = TextEditingController(text: '${prop.defaultNoticeDays}');
   final caretakerPhoneCtrl = TextEditingController(text: prop.caretakerPhone);
+  bool autoPublishMeters = prop.autoPublishMeters;
 
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.white,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-    builder: (ctx) => SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('PG Settings · ${prop.name}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 4),
-              const Text(
-                'Electricity rate, rent grace buffer, notice period & caretaker contact apply to this PG.',
-                style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: rateCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: 'Electricity (₹/kWh)'),
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setS) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('PG Settings · ${prop.name}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 4),
+                const Text(
+                  'Electricity rate, rent grace buffer, notice period & caretaker contact apply to this PG.',
+                  style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: rateCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'Electricity (₹/kWh)'),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextField(
-                      controller: graceCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: 'Grace Buffer (Days)'),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: graceCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'Grace Buffer (Days)'),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: noticeCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: 'Notice Period (Days)'),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: noticeCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'Notice Period (Days)'),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextField(
-                      controller: caretakerPhoneCtrl,
-                      keyboardType: TextInputType.phone,
-                      decoration: const InputDecoration(labelText: 'Caretaker Phone'),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: caretakerPhoneCtrl,
+                        keyboardType: TextInputType.phone,
+                        decoration: const InputDecoration(labelText: 'Caretaker Phone'),
+                      ),
                     ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Auto-Publish Meter Bills After 1 Hour', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                  subtitle: const Text(
+                    'Gives a 1-hour window to edit caretaker readings before auto-sending bills on WhatsApp. Off = Manual Owner approval.',
+                    style: TextStyle(fontSize: 11.5, color: AppTheme.textSecondary),
                   ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: () async {
-                  Navigator.pop(ctx);
-                  try {
-                    await ctrl.updatePropertySettings(
-                      propertyId: prop.id,
-                      electricityRate: double.tryParse(rateCtrl.text) ?? prop.electricityRate,
-                      defaultGraceDays: (int.tryParse(graceCtrl.text) ?? prop.defaultGraceDays).clamp(0, 25),
-                      defaultNoticeDays: (int.tryParse(noticeCtrl.text) ?? prop.defaultNoticeDays).clamp(0, 90),
-                      caretakerPhone: caretakerPhoneCtrl.text,
-                    );
-                    if (context.mounted) showSnack(context, 'PG settings updated!');
-                  } catch (e) {
-                    if (context.mounted) showSnack(context, e.toString(), isError: true);
-                  }
-                },
-                child: const Text('Save PG Settings'),
-              ),
-            ],
+                  value: autoPublishMeters,
+                  onChanged: (v) => setS(() => autoPublishMeters = v),
+                ),
+                const SizedBox(height: 12),
+                ElevatedButton(
+                  onPressed: () async {
+                    Navigator.pop(ctx);
+                    try {
+                      await ctrl.updatePropertySettings(
+                        propertyId: prop.id,
+                        electricityRate: double.tryParse(rateCtrl.text) ?? prop.electricityRate,
+                        defaultGraceDays: (int.tryParse(graceCtrl.text) ?? prop.defaultGraceDays).clamp(0, 25),
+                        defaultNoticeDays: (int.tryParse(noticeCtrl.text) ?? prop.defaultNoticeDays).clamp(0, 90),
+                        caretakerPhone: caretakerPhoneCtrl.text,
+                        autoPublishMeters: autoPublishMeters,
+                      );
+                      if (context.mounted) showSnack(context, 'PG settings updated!');
+                    } catch (e) {
+                      if (context.mounted) showSnack(context, e.toString(), isError: true);
+                    }
+                  },
+                  child: const Text('Save PG Settings'),
+                ),
+              ],
+            ),
           ),
         ),
       ),

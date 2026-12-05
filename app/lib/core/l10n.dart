@@ -38,8 +38,8 @@ class L10n {
 
     // Owner Tabs
     'tab_overview': {AppLang.en: 'Overview', AppLang.hi: 'डैशबोर्ड'},
-    'tab_rooms': {AppLang.en: 'Rooms', AppLang.hi: 'कमरे'},
-    'tab_properties': {AppLang.en: 'Rooms', AppLang.hi: 'कमरे'},
+    'tab_rooms': {AppLang.en: 'PGs', AppLang.hi: 'पीजी'},
+    'tab_properties': {AppLang.en: 'PGs', AppLang.hi: 'पीजी'},
     'tab_money': {AppLang.en: 'Money', AppLang.hi: 'पेमेंट्स'},
     'tab_approvals': {AppLang.en: 'Approvals', AppLang.hi: 'स्वीकृति'},
     'tab_finance': {AppLang.en: 'Finance', AppLang.hi: 'वित्त'},
